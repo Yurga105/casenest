@@ -1,0 +1,29 @@
+# --- Flutter / Dart ---
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.g.dart.tmp
+frontend/lib/**/*.g.dart.bak
+
+# --- IDE ---
+.idea/
+.vscode/
+*.iml
+
+# --- Node (scripts/) ---
+node_modules/
+
+# --- Supabase local ---
+supabase/.branches/
+supabase/.temp/
+
+# --- Deploy secrets ---
+deploy/.env
+deploy/**/*.env
+
+# --- Logs / OS ---
+*.log
+.DS_Store
+Thumbs.db

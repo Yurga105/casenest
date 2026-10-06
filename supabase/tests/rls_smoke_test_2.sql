@@ -1,0 +1,125 @@
+-- ============================================================================
+-- RLS-смоук-тесты Casenest, часть 2: tester, viewer, посторонний, аудит.
+-- Запускать после rls_smoke_test_1.sql (в той же сессии psql не обязательно:
+-- результаты считаются по своей temp-таблице).
+-- ============================================================================
+
+-- Таблица результатов: drop на случай запуска 1 и 2 в одной сессии.
+drop table if exists _test_results;
+-- Идемпотентность: чистим объекты прошлых прогонов (postgres вне RLS).
+delete from public.artifacts where title like 'Artefakt testera%';
+delete from public.audit_log
+ where table_name = 'artifacts' and action = 'update'
+   and changed_data -> 'new' ->> 'title' = 'Artefakt testera v2';
+
+create temp table _test_results(name text, ok bool);
+-- assert_expect вставляет из-под роли authenticated (set_config('role')),
+-- поэтому temp-таблице нужны явные права.
+grant select, insert on _test_results to authenticated;
+
+create or replace function pg_temp.assert_expect(cond boolean, test_name text)
+returns void language plpgsql as $fn$
+begin
+  insert into _test_results values (test_name, cond);
+  if not cond then raise warning 'FAIL: %', test_name; end if;
+end $fn$;
+
+-- ------------------------------------------------------------------
+-- tester: может артефакт, НЕ может модуль и удаление артефакта
+-- ------------------------------------------------------------------
+do $$
+declare n int;
+begin
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000003', false);
+  perform set_config('role', 'authenticated', false);
+
+  insert into public.artifacts (module_id, type, title)
+  values ('d0000000-0000-0000-0000-000000000001', 'test_case', 'Artefakt testera');
+  select count(*) into n from public.artifacts where title = 'Artefakt testera';
+  perform pg_temp.assert_expect(n = 1, 'tester mozhet sozdat artefakt');
+
+  begin
+    insert into public.modules (project_id, name)
+    values ('c0000000-0000-0000-0000-000000000001', 'Modul testera');
+    perform pg_temp.assert_expect(false, 'tester NE mozhet sozdat modul');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'tester NE mozhet sozdat modul');
+  end;
+
+  -- RLS не бросает ошибку на DELETE: чужие строки просто не видны.
+  delete from public.artifacts where title = 'Смоук каталога';
+  select count(*) into n from public.artifacts where title = 'Смоук каталога';
+  perform pg_temp.assert_expect(n = 1, 'tester NE mozhet udalit chuzhoi artefakt');
+end $$;
+
+-- ------------------------------------------------------------------
+-- viewer: чтение есть, записи нет; посторонний не видит ничего
+-- ------------------------------------------------------------------
+do $$
+declare n int;
+begin
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000004', false);
+  perform set_config('role', 'authenticated', false);
+  select count(*) into n from public.artifacts;
+  perform pg_temp.assert_expect(n = 11, 'viewer vidit artefakty');
+
+  begin
+    insert into public.artifacts (module_id, type, title)
+    values ('d0000000-0000-0000-0000-000000000001', 'test_case', 'Artefakt vjuera');
+    perform pg_temp.assert_expect(false, 'viewer NE mozhet sozdat artefakt');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'viewer NE mozhet sozdat artefakt');
+  end;
+
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000009', false);
+  select count(*) into n from public.clients;
+  perform pg_temp.assert_expect(n = 0, 'postoronnii ne vidit klientov');
+end $$;
+
+-- ------------------------------------------------------------------
+-- audit_log: update фиксируется с diff, прямой insert запрещён
+-- ------------------------------------------------------------------
+do $$
+declare n int;
+begin
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000003', false);
+  perform set_config('role', 'authenticated', false);
+  update public.artifacts set title = 'Artefakt testera v2'
+   where title = 'Artefakt testera';
+
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000001', false);
+  select count(*) into n from public.audit_log
+   where table_name = 'artifacts' and action = 'update'
+     and changed_data -> 'new' ->> 'title' = 'Artefakt testera v2';
+  perform pg_temp.assert_expect(n = 1, 'audit_log fiksiruet update s diff');
+
+  begin
+    insert into public.audit_log (client_id, table_name, action)
+    values ('b0000000-0000-0000-0000-000000000001', 'artifacts', 'insert');
+    perform pg_temp.assert_expect(false, 'pryamoi insert v audit_log zapreschen');
+  exception when insufficient_privilege then
+    perform pg_temp.assert_expect(true, 'pryamoi insert v audit_log zapreschen');
+  end;
+end $$;
+
+select count(*) filter (where ok) as passed,
+       count(*) as total,
+       (count(*) = count(*) filter (where ok)) as all_green
+from _test_results;
+
+-- Итог дублируем через NOTICE/WARNING: node-pg для multi-statement запросов
+-- не возвращает rows/fields итогового SELECT.
+do $$
+declare
+  v_total  int;
+  v_passed int;
+begin
+  select count(*)::int, count(*) filter (where ok)::int
+    into v_total, v_passed
+    from _test_results;
+  if v_passed = v_total then
+    raise notice 'SUMMARY: % / % passed - ALL GREEN', v_passed, v_total;
+  else
+    raise warning 'SUMMARY: % / % passed - FAILED', v_passed, v_total;
+  end if;
+end $$;

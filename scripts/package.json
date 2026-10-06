@@ -1,0 +1,9 @@
+{
+  "name": "casenest-db-tools",
+  "private": true,
+  "description": "Вспомогательные node-скрипты для локальной проверки БД (замена psql)",
+  "type": "commonjs",
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

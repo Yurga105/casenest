@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../artifacts/artifact_detail_page.dart';
+import '../artifacts/artifacts_list_page.dart';
+import '../artifacts/models.dart';
+import '../home/home_shell.dart';
+import '../import_export/import_page.dart';
+import '../members/members_page.dart';
+import 'login_page.dart';
+
+enum AuthStatus { loading, authenticated, unauthenticated }
+
+/// Состояние авторизации. Имя AppAuthState, чтобы не путать с AuthState
+/// из supabase_flutter (элемент потока onAuthStateChange).
+class AppAuthState {
+  const AppAuthState({
+    this.status = AuthStatus.loading,
+    this.memberships = const [],
+  });
+
+  final AuthStatus status;
+  final List<Membership> memberships;
+
+  bool get isAuthenticated => status == AuthStatus.authenticated;
+}
+
+/// Auth + членства в клиентах. StateNotifier сам является Listenable —
+/// используется как refreshListenable для go_router.
+class AuthController extends StateNotifier<AppAuthState> {
+  AuthController(this._supabase) : super(const AppAuthState()) {
+    _subscription = _supabase.auth.onAuthStateChange.listen((data) {
+      switch (data.event) {
+        case AuthChangeEvent.initialSession:
+        case AuthChangeEvent.signedIn:
+        case AuthChangeEvent.signedOut:
+        case AuthChangeEvent.tokenRefreshed:
+          _reload();
+        default:
+          break;
+      }
+    });
+    _reload();
+  }
+
+  final SupabaseClient _supabase;
+  StreamSubscription<AuthState>? _subscription;
+
+  Membership? get currentMembership {
+    final list = state.memberships;
+    return list.isEmpty ? null : list.first;
+  }
+
+  Future<void> _reload() async {
+    final session = _supabase.auth.currentSession;
+    if (session == null) {
+      state = const AppAuthState(status: AuthStatus.unauthenticated);
+      return;
+    }
+    try {
+      final rows = await _supabase
+          .from('client_members')
+          .select('client_id, role, client:clients(id, name)')
+          .order('client_id');
+      state = AppAuthState(
+        status: AuthStatus.authenticated,
+        memberships:
+            rows.map<Membership>((r) => Membership.fromJson(r)).toList(),
+      );
+    } catch (_) {
+      // Сессия есть, но членства не читаются — UI покажет «нет доступа».
+      state = const AppAuthState(status: AuthStatus.authenticated);
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    await _supabase.auth.signInWithPassword(email: email, password: password);
+    // onAuthStateChange перезагрузит состояние
+  }
+
+  Future<void> signUp(String email, String password) async {
+    await _supabase.auth.signUp(email: email, password: password);
+  }
+
+  /// Self-serve создание клиента: создатель становится admin (триггер БД).
+  Future<Client> createClient(String name) async {
+    final row = await _supabase
+        .from('clients')
+        .insert({'name': name.trim()})
+        .select('id, name')
+        .single();
+    await _reload();
+    return Client.fromJson(row);
+  }
+
+  Future<void> signOut() async {
+    await _supabase.auth.signOut();
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+}
+
+final authControllerProvider =
+    StateNotifierProvider<AuthController, AppAuthState>((ref) {
+  return AuthController(Supabase.instance.client);
+});
+
+// Мост StateNotifier → ChangeNotifier: go_router refreshListenable требует
+// Listenable, а StateNotifier им не является после отказа от миксина.
+class _RouterListenable extends ChangeNotifier {
+  _RouterListenable(StateNotifier<AppAuthState> notifier) {
+    notifier.addListener((_) => notifyListeners());
+  }
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final controller = ref.watch(authControllerProvider.notifier);
+  final router = GoRouter(
+    initialLocation: '/',
+    refreshListenable: _RouterListenable(controller),
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      final loggedIn = auth.isAuthenticated;
+      final onLogin = state.matchedLocation == '/login';
+      if (!loggedIn) {
+        return onLogin ? null : '/login';
+      }
+      if (onLogin) return '/';
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginPage(),
+      ),
+      ShellRoute(
+        builder: (context, state, child) => HomeShell(child: child),
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const HomePage(),
+          ),
+          GoRoute(
+            path: '/m/:moduleId',
+            builder: (context, state) => ArtifactsListPage(
+              moduleId: state.pathParameters['moduleId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/a/:artifactId',
+            builder: (context, state) => ArtifactDetailPage(
+              artifactId: state.pathParameters['artifactId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/import',
+            builder: (context, state) => const ImportPage(),
+          ),
+          GoRoute(
+            path: '/members',
+            builder: (context, state) => const MembersPage(),
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
