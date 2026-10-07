@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
 import 'project_tile.dart';
@@ -80,6 +81,30 @@ class _TreePanelState extends ConsumerState<TreePanel> {
                       ),
                     ],
                   ]),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            // Текущий пользователь + выход (фикс e2e №1: logout был доступен
+            // только на экране «нет доступа ни к одному клиенту»).
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      Supabase.instance.client.auth.currentUser?.email ?? '—',
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Выйти',
+                    icon: const Icon(Icons.logout),
+                    onPressed: () => ref
+                        .read(authControllerProvider.notifier)
+                        .signOut(),
+                  ),
                 ],
               ),
             ),

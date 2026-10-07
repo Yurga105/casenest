@@ -13,11 +13,14 @@ class MemberRow {
 }
 
 /// Список участников клиента с их ролями.
+/// `profile(email)` — computed relationship (миграция 20260101000005):
+/// FK client_members → profiles нет (оба ссылаются на auth.users), поэтому
+/// embed-целью выступает имя функции public.profile(client_members).
 Future<List<MemberRow>> loadMembers(String clientId) async {
   final db = Supabase.instance.client;
   final rows = await db
       .from('client_members')
-      .select('user_id, role, profile:profiles(email)')
+      .select('user_id, role, profile(email)')
       .eq('client_id', clientId);
   return [
     for (final r in rows)
@@ -62,7 +65,9 @@ Future<bool> showAddMemberDialog(BuildContext context, String clientId) async {
     if (!context.mounted) return false;
     if (candidates.isEmpty) {
       showSnack(context,
-          'Нет зарегистрированных пользователей, которых можно добавить');
+          'Все зарегистрированные пользователи уже участники клиента. '
+          'Приглашения по email вне MVP: новый пользователь должен '
+          'сначала зарегистрироваться сам (sign up).');
       return false;
     }
     var role = MemberRole.viewer;
