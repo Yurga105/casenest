@@ -12,14 +12,20 @@ export '../artifacts/models.dart';
 // Текущий клиент и данные дерева Client → Project → Module
 // ---------------------------------------------------------------------------
 
-/// Индекс выбранного клиента в списке членств пользователя.
-final currentClientIndexProvider = StateProvider<int>((ref) => 0);
+/// Выбранный клиент — по id членства (а не по индексу в списке: список
+/// сортируется по client_id, и uuid нового клиента может встать в середину,
+/// из-за чего при индексной привязке текущий клиент молча «уезжал» на другого
+/// после создания клиента). null — берём первый элемент списка.
+final currentClientIdProvider = StateProvider<String?>((ref) => null);
 
 final currentMembershipProvider = Provider<Membership?>((ref) {
   final memberships = ref.watch(authControllerProvider).memberships;
   if (memberships.isEmpty) return null;
-  final index = ref.watch(currentClientIndexProvider);
-  return memberships[index.clamp(0, memberships.length - 1)];
+  final selectedId = ref.watch(currentClientIdProvider);
+  return memberships.firstWhere(
+    (m) => m.clientId == selectedId,
+    orElse: () => memberships.first,
+  );
 });
 
 final projectsProvider =

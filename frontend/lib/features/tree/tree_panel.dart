@@ -143,22 +143,24 @@ class _ClientHeader extends ConsumerWidget {
         children: [
           Row(children: [
             Expanded(
-              child: DropdownButton<int>(
-                value: ref.watch(currentClientIndexProvider),
+              child: DropdownButton<String>(
+                // Привязка по id клиента: значение всегда есть в items,
+                // и смена состава/порядка списка не «уводит» выбор.
+                value: membership.clientId,
                 isExpanded: true,
                 underline: const SizedBox.shrink(),
                 items: [
-                  for (var i = 0; i < memberships.length; i++)
+                  for (final m in memberships)
                     DropdownMenuItem(
-                      value: i,
-                      child: Text(memberships[i].client.name,
+                      value: m.clientId,
+                      child: Text(m.client.name,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium),
                     ),
                 ],
                 onChanged: (value) => ref
-                    .read(currentClientIndexProvider.notifier)
-                    .state = value ?? 0,
+                    .read(currentClientIdProvider.notifier)
+                    .state = value,
               ),
             ),
             IconButton(
@@ -183,7 +185,13 @@ class _ClientHeader extends ConsumerWidget {
     final name = await promptDialog(context, title: 'Новый клиент');
     if (name == null) return;
     try {
-      await ref.read(authControllerProvider.notifier).createClient(name);
+      final newId =
+          await ref.read(authControllerProvider.notifier).createClient(name);
+      // Сразу переключаемся на созданного клиента — пользователь ожидает
+      // увидеть его в переключателе и в дереве.
+      if (newId != null) {
+        ref.read(currentClientIdProvider.notifier).state = newId;
+      }
       if (context.mounted) {
         showSnack(context, 'Клиент «$name» создан, вы его админ');
       }

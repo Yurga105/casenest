@@ -99,9 +99,19 @@ class AuthController extends StateNotifier<AppAuthState> {
   /// падал с «new row violates row-level security policy» и клиент вообще не
   /// создавался (находка e2e №5). Новый клиент подтянется в _reload() —
   /// отдельным запросом, уже после срабатывания триггера.
-  Future<void> createClient(String name) async {
+  ///
+  /// Возвращает id созданного клиента (разность членств до/после перезагрузки)
+  /// либо null, если определить его не удалось; вызывающий код сразу
+  /// переключается на нового клиента.
+  Future<String?> createClient(String name) async {
+    final before = state.memberships.map((m) => m.clientId).toSet();
     await _supabase.from('clients').insert({'name': name.trim()});
     await _reload();
+    final newIds = state.memberships
+        .map((m) => m.clientId)
+        .where((id) => !before.contains(id))
+        .toList();
+    return newIds.isEmpty ? null : newIds.first;
   }
 
   Future<void> signOut() async {
