@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets.dart';
@@ -32,6 +33,16 @@ Future<List<MemberRow>> loadMembers(String clientId) async {
       ),
   ];
 }
+
+/// Реактивный источник списка участников: family по clientId.
+/// При смене клиента в переключателе страницы автоматически перечитывают
+/// состав участников (находки e2e №4/№6 — раньше список грузился один раз
+/// в initState и «застывал»); после мутаций провайдер инвалидируется —
+/// тот же паттерн, что projectsProvider/tagsProvider в tree_controller.
+final membersProvider =
+    FutureProvider.family<List<MemberRow>, String>((ref, clientId) {
+  return loadMembers(clientId);
+});
 
 Future<void> updateMemberRole(
     String clientId, String userId, MemberRole role) async {
