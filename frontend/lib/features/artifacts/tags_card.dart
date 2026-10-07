@@ -13,13 +13,19 @@ class TagsCard extends ConsumerStatefulWidget {
     required this.artifactId,
     required this.clientId,
     required this.selected,
-    required this.canWrite,
+    required this.canTag,
+    required this.canManageTags,
   });
 
   final String artifactId;
   final String clientId;
   final List<String> selected;
-  final bool canWrite;
+
+  /// Назначение/снятие тегов на артефакте — часть авторинга (tester).
+  final bool canTag;
+
+  /// Создание тегов — словарь клиента (admin), см. docs/roles.md (ADR-0004).
+  final bool canManageTags;
 
   @override
   ConsumerState<TagsCard> createState() => _TagsCardState();
@@ -53,11 +59,11 @@ class _TagsCardState extends ConsumerState<TagsCard> {
                   FilterChip(
                     label: Text(tag.name),
                     selected: _selected.contains(tag.id),
-                    onSelected: widget.canWrite
+                    onSelected: widget.canTag
                         ? (value) => _toggle(tag.id, value)
                         : null,
                   ),
-                if (widget.canWrite)
+                if (widget.canManageTags)
                   ActionChip(
                     avatar: const Icon(Icons.add, size: 16),
                     label: const Text('Тег'),
@@ -92,7 +98,8 @@ class _TagsCardState extends ConsumerState<TagsCard> {
           .single();
       final tag = Tag.fromJson(row);
       ref.invalidate(tagsProvider(widget.clientId));
-      await _toggle(tag.id, true);
+      // admin ведёт словарь; tester сразу вешает тег на артефакт.
+      if (widget.canTag) await _toggle(tag.id, true);
     } catch (e) {
       if (mounted) {
         showSnack(context, 'Не удалось создать тег: $e', error: true);

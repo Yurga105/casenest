@@ -75,7 +75,8 @@ class ContentTab extends ConsumerWidget {
           artifactId: artifact.id,
           clientId: membership.clientId,
           selected: detail.tagIds,
-          canWrite: canWrite,
+          canTag: membership.role.canTagArtifacts,
+          canManageTags: membership.role.canManageTags,
         ),
         const SizedBox(height: 8),
         if (artifact.type == ArtifactType.testCase)

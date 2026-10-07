@@ -13,6 +13,7 @@ grant select, insert on _test_results to authenticated;
 -- Идемпотентность: чистим объекты прошлых прогонов (postgres вне RLS,
 -- сначала листья, затем родители — чтобы не упереться в FK).
 delete from public.artifacts where title like 'Artefakt testera%';
+delete from public.tags where name in ('Teg admina', 'Teg testera');
 delete from public.projects where name = 'Test project manager';
 delete from public.clients where name = 'Vasilek (test)';
 
@@ -45,6 +46,22 @@ begin
    where c.name = 'Vasilek (test)' and m.role = 'admin'
      and m.user_id = 'a1000000-0000-0000-0000-000000000001';
   perform pg_temp.assert_expect(n = 1, 'sozdatel klienta stal admin');
+
+  -- Новая модель (ADR-0004): admin не авторит кейсы, но ведёт словарь тегов.
+  perform set_config('role', 'authenticated', false);
+  begin
+    insert into public.artifacts (module_id, type, title)
+    values ('d0000000-0000-0000-0000-000000000001', 'test_case',
+            'Artefakt admina');
+    perform pg_temp.assert_expect(false, 'admin NE mozhet sozdat artefakt');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'admin NE mozhet sozdat artefakt');
+  end;
+
+  insert into public.tags (client_id, name)
+  values ('b0000000-0000-0000-0000-000000000001', 'Teg admina');
+  select count(*) into n from public.tags where name = 'Teg admina';
+  perform pg_temp.assert_expect(n = 1, 'admin mozhet sozdat teg');
 end $$;
 
 -- ------------------------------------------------------------------
@@ -71,6 +88,16 @@ begin
     perform pg_temp.assert_expect(false, 'manager NE mozhet dobavlyat uchastnikov');
   exception when insufficient_privilege or check_violation then
     perform pg_temp.assert_expect(true, 'manager NE mozhet dobavlyat uchastnikov');
+  end;
+
+  -- Новая модель (ADR-0004): manager — только структура, не авторит кейсы.
+  begin
+    insert into public.artifacts (module_id, type, title)
+    values ('d0000000-0000-0000-0000-000000000001', 'test_case',
+            'Artefakt managera');
+    perform pg_temp.assert_expect(false, 'manager NE mozhet sozdat artefakt');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'manager NE mozhet sozdat artefakt');
   end;
 end $$;
 

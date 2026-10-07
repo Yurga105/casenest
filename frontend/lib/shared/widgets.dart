@@ -8,16 +8,23 @@ import '../features/artifacts/models.dart';
 // ---------------------------------------------------------------------------
 
 extension RoleX on MemberRole {
-  /// Проекты и модули: создание/правка/удаление.
+  /// Проекты и модули: создание/правка/удаление структуры.
   bool get canManageStructure =>
       this == MemberRole.admin || this == MemberRole.manager;
 
-  /// Артефакты, шаги, пункты, теги: создание/правка.
-  bool get canWriteArtifacts => this != MemberRole.viewer;
+  /// Кейсы/чек-листы (вкл. шаги, пункты, статус/приоритет): создание/правка.
+  /// Основная работа тестировщика (ADR-0004).
+  bool get canWriteArtifacts => this == MemberRole.tester;
 
-  /// Удаление артефактов.
-  bool get canDeleteArtifacts =>
-      this == MemberRole.admin || this == MemberRole.manager;
+  /// Удаление кейсов/чек-листов (в т.ч. устаревших) — прерогатива команды
+  /// тестирования (ADR-0004).
+  bool get canDeleteArtifacts => this == MemberRole.tester;
+
+  /// Словарь тегов клиента: создание/удаление тегов (admin).
+  bool get canManageTags => this == MemberRole.admin;
+
+  /// Назначение/снятие тегов на артефакте — часть авторинга (tester).
+  bool get canTagArtifacts => this == MemberRole.tester;
 
   /// Управление участниками клиента.
   bool get canManageMembers => this == MemberRole.admin;

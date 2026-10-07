@@ -8,6 +8,7 @@
 drop table if exists _test_results;
 -- Идемпотентность: чистим объекты прошлых прогонов (postgres вне RLS).
 delete from public.artifacts where title like 'Artefakt testera%';
+delete from public.tags where name = 'Teg testera';
 delete from public.audit_log
  where table_name = 'artifacts' and action = 'update'
    and changed_data -> 'new' ->> 'title' = 'Artefakt testera v2';
@@ -46,10 +47,22 @@ begin
     perform pg_temp.assert_expect(true, 'tester NE mozhet sozdat modul');
   end;
 
-  -- RLS не бросает ошибку на DELETE: чужие строки просто не видны.
-  delete from public.artifacts where title = 'Смоук каталога';
-  select count(*) into n from public.artifacts where title = 'Смоук каталога';
-  perform pg_temp.assert_expect(n = 1, 'tester NE mozhet udalit chuzhoi artefakt');
+  -- Новая модель (ADR-0004): удаление кейсов — прерогатива тестировщика.
+  insert into public.artifacts (module_id, type, title)
+  values ('d0000000-0000-0000-0000-000000000001', 'test_case',
+          'Artefakt na udalenie');
+  delete from public.artifacts where title = 'Artefakt na udalenie';
+  select count(*) into n from public.artifacts where title = 'Artefakt na udalenie';
+  perform pg_temp.assert_expect(n = 0, 'tester mozhet udalit artefakt');
+
+  -- Словарь тегов ведёт только admin.
+  begin
+    insert into public.tags (client_id, name)
+    values ('b0000000-0000-0000-0000-000000000001', 'Teg testera');
+    perform pg_temp.assert_expect(false, 'tester NE mozhet sozdat teg');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'tester NE mozhet sozdat teg');
+  end;
 end $$;
 
 -- ------------------------------------------------------------------
