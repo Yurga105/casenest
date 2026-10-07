@@ -9,8 +9,11 @@ import '../features/artifacts/models.dart';
 
 extension RoleX on MemberRole {
   /// Проекты и модули: создание/правка/удаление структуры.
+  /// Ревизия ADR-0004 (2026-10-07): tester — наравне с admin/manager.
   bool get canManageStructure =>
-      this == MemberRole.admin || this == MemberRole.manager;
+      this == MemberRole.admin ||
+      this == MemberRole.manager ||
+      this == MemberRole.tester;
 
   /// Кейсы/чек-листы (вкл. шаги, пункты, статус/приоритет): создание/правка.
   /// Основная работа тестировщика (ADR-0004).

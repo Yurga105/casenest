@@ -8,6 +8,7 @@
 drop table if exists _test_results;
 -- Идемпотентность: чистим объекты прошлых прогонов (postgres вне RLS).
 delete from public.artifacts where title like 'Artefakt testera%';
+delete from public.modules where name like 'Modul testera%';
 delete from public.tags where name = 'Teg testera';
 delete from public.audit_log
  where table_name = 'artifacts' and action = 'update'
@@ -26,7 +27,8 @@ begin
 end $fn$;
 
 -- ------------------------------------------------------------------
--- tester: может артефакт, НЕ может модуль и удаление артефакта
+-- tester: артефакты (создание/удаление), структура (ревизия ADR-0004),
+-- НЕ может тег-словарь
 -- ------------------------------------------------------------------
 do $$
 declare n int;
@@ -39,13 +41,22 @@ begin
   select count(*) into n from public.artifacts where title = 'Artefakt testera';
   perform pg_temp.assert_expect(n = 1, 'tester mozhet sozdat artefakt');
 
-  begin
-    insert into public.modules (project_id, name)
-    values ('c0000000-0000-0000-0000-000000000001', 'Modul testera');
-    perform pg_temp.assert_expect(false, 'tester NE mozhet sozdat modul');
-  exception when insufficient_privilege or check_violation then
-    perform pg_temp.assert_expect(true, 'tester NE mozhet sozdat modul');
-  end;
+  -- Ревизия ADR-0004 (2026-10-07): tester ведёт структуру наравне
+  -- с manager/admin. Модуль пустой — удаление не задевает каскадный
+  -- баг аудита (бэклог 010).
+  insert into public.modules (project_id, name)
+  values ('c0000000-0000-0000-0000-000000000001', 'Modul testera');
+  select count(*) into n from public.modules where name = 'Modul testera';
+  perform pg_temp.assert_expect(n = 1, 'tester mozhet sozdat modul');
+
+  update public.modules set name = 'Modul testera v2'
+   where name = 'Modul testera';
+  select count(*) into n from public.modules where name = 'Modul testera v2';
+  perform pg_temp.assert_expect(n = 1, 'tester mozhet pereimenovat modul');
+
+  delete from public.modules where name = 'Modul testera v2';
+  select count(*) into n from public.modules where name like 'Modul testera%';
+  perform pg_temp.assert_expect(n = 0, 'tester mozhet udalit modul');
 
   -- Новая модель (ADR-0004): удаление кейсов — прерогатива тестировщика.
   insert into public.artifacts (module_id, type, title)
