@@ -56,15 +56,20 @@ class AuthController extends StateNotifier<AppAuthState> {
   }
 
   Future<void> _reload() async {
-    final session = _supabase.auth.currentSession;
-    if (session == null) {
+    final user = _supabase.auth.currentUser;
+    if (user == null) {
       state = const AppAuthState(status: AuthStatus.unauthenticated);
       return;
     }
     try {
+      // Только свои членства: RLS даёт участнику читать все членства его
+      // клиента (это нужно странице «Участники»), поэтому без фильтра по
+      // user_id переключатель клиентов показывал название клиента по разу
+      // на каждого участника (находка e2e №3).
       final rows = await _supabase
           .from('client_members')
           .select('client_id, role, client:clients(id, name)')
+          .eq('user_id', user.id)
           .order('client_id');
       state = AppAuthState(
         status: AuthStatus.authenticated,
