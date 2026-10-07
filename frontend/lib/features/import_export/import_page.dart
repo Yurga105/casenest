@@ -47,16 +47,36 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           projects.when(
             loading: () => const CircularProgressIndicator(),
             error: (e, _) => Text('Ошибка: $e'),
-            data: (items) => DropdownButton<Project>(
-              value: _project,
-              hint: const Text('Проект'),
-              items: [
-                for (final p in items)
-                  DropdownMenuItem(value: p, child: Text(p.name)),
-              ],
-              onChanged: (value) =>
-                  setState(() { _project = value; _module = null; }),
-            ),
+            data: (items) {
+              // Смена клиента перечитывает проекты: выбранный проект может
+              // исчезнуть из списка — тогда DropdownButton с устаревшим
+              // value падает с assert. Гасим выбор в UI и чистим состояние
+              // посткадровым колбэком.
+              if (_project != null &&
+                  !items.any((p) => p.id == _project!.id) &&
+                  mounted) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    setState(() {
+                      _project = null;
+                      _module = null;
+                    });
+                  }
+                });
+              }
+              final valid =
+                  _project != null && items.any((p) => p.id == _project!.id);
+              return DropdownButton<Project>(
+                value: valid ? _project : null,
+                hint: const Text('Проект'),
+                items: [
+                  for (final p in items)
+                    DropdownMenuItem(value: p, child: Text(p.name)),
+                ],
+                onChanged: (value) =>
+                    setState(() { _project = value; _module = null; }),
+              );
+            },
           ),
           if (_project != null) _moduleDropdown(),
           const SizedBox(height: 8),

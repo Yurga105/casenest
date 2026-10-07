@@ -39,6 +39,21 @@ class _ArtifactFiltersBarState extends ConsumerState<ArtifactFiltersBar> {
     final membership = ref.watch(currentMembershipProvider)!;
     final tags = ref.watch(tagsProvider(membership.clientId));
     final tagList = tags.valueOrNull ?? const <Tag>[];
+    // Тег прошлого клиента может остаться в фильтре после смены клиента:
+    // если его нет в текущем словаре — не показываем его в dropdown
+    // (иначе assert «value must be in items») и гасим фильтр посткадрово,
+    // но только когда словарь тегов реально загружен (пустой список при
+    // загрузке — не повод сбрасывать фильтр).
+    final staleTag = tags.hasValue &&
+        filters.tagId != null &&
+        !tagList.any((t) => t.id == filters.tagId);
+    if (staleTag && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          controller.setFilters(filters.copyWith(tagId: null));
+        }
+      });
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -85,7 +100,8 @@ class _ArtifactFiltersBarState extends ConsumerState<ArtifactFiltersBar> {
                 controller.setFilters(filters.copyWith(priority: value)),
           ),
           DropdownButton<String?>(
-            value: filters.tagId,
+            value:
+                tagList.any((t) => t.id == filters.tagId) ? filters.tagId : null,
             hint: const Text('Тег'),
             items: [
               const DropdownMenuItem(value: null, child: Text('Все теги')),
