@@ -92,14 +92,16 @@ class AuthController extends StateNotifier<AppAuthState> {
   }
 
   /// Self-serve создание клиента: создатель становится admin (триггер БД).
-  Future<Client> createClient(String name) async {
-    final row = await _supabase
-        .from('clients')
-        .insert({'name': name.trim()})
-        .select('id, name')
-        .single();
+  /// Без .select(): PostgREST выполняет INSERT ... RETURNING, а PostgreSQL
+  /// проверяет возвращаемые строки и по SELECT-политике clients_select_member
+  /// («ты участник клиента»). Членство создаёт AFTER-триггер handle_new_client,
+  /// который срабатывает позже вычисления RETURNING, поэтому insert().select()
+  /// падал с «new row violates row-level security policy» и клиент вообще не
+  /// создавался (находка e2e №5). Новый клиент подтянется в _reload() —
+  /// отдельным запросом, уже после срабатывания триггера.
+  Future<void> createClient(String name) async {
+    await _supabase.from('clients').insert({'name': name.trim()});
     await _reload();
-    return Client.fromJson(row);
   }
 
   Future<void> signOut() async {
