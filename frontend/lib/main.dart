@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'features/auth/auth_controller.dart';
 import 'core/env.dart';
+import 'features/auth/auth_controller.dart';
 import 'core/theme.dart';
 
 Future<void> main() async {

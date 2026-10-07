@@ -96,16 +96,59 @@ Future<String?> promptDialog(
   String? initial,
   String label = 'Название',
   String confirmLabel = 'Сохранить',
-}) async {
-  final controller = TextEditingController(text: initial);
-  final result = await showDialog<String>(
+}) {
+  return showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
+    builder: (context) => _PromptDialog(
+      title: title,
+      initial: initial,
+      label: label,
+      confirmLabel: confirmLabel,
+    ),
+  );
+}
+
+/// Диалог ввода названия. Контроллер принадлежит State и освобождается в
+/// dispose — после полного демонтажа маршрута. Раньше он диспозился сразу
+/// после возврата showDialog, а диалог ещё доигрывал анимацию закрытия:
+/// первый же rebuild TextField цеплял листенер на dispose'нутый контроллер
+/// и ронял кадр («TextEditingController was used after being disposed» →
+/// красный экран), при этом сама мутация в БД уже успевала закоммититься.
+class _PromptDialog extends StatefulWidget {
+  const _PromptDialog({
+    required this.title,
+    required this.label,
+    required this.confirmLabel,
+    this.initial,
+  });
+
+  final String title;
+  final String? initial;
+  final String label;
+  final String confirmLabel;
+
+  @override
+  State<_PromptDialog> createState() => _PromptDialogState();
+}
+
+class _PromptDialogState extends State<_PromptDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
       content: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: widget.label),
         onSubmitted: (value) =>
             Navigator.of(context).pop(value.trim().isEmpty ? null : value.trim()),
       ),
@@ -116,16 +159,14 @@ Future<String?> promptDialog(
         ),
         FilledButton(
           onPressed: () {
-            final value = controller.text.trim();
+            final value = _controller.text.trim();
             Navigator.of(context).pop(value.isEmpty ? null : value);
           },
-          child: Text(confirmLabel),
+          child: Text(widget.confirmLabel),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  return result;
+    );
+  }
 }
 
 void showSnack(BuildContext context, String message, {bool error = false}) {
