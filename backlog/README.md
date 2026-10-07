@@ -15,9 +15,14 @@
 
 | ID | Название | Источник | Статус |
 |---|---|---|---|
-| [001](items/001-test-runs.md) | Прогоны тестов (Test Runs) | бриф | отложено |
-| [002](items/002-reports-dashboards.md) | Отчёты и дашборды | бриф | отложено |
-| [003](items/003-integrations-jira-gitlab-ci.md) | Интеграции с Jira / GitLab / CI | бриф | отложено |
+| [001](items/001-test-runs.md) | Прогоны тестов (Test Runs) | бриф | **принято в план (W1)** → [PRD](../docs/prd/w1-test-runs.md) |
+| [002](items/002-reports-dashboards.md) | Отчёты и дашборды | бриф | обсуждаем (кандидат W4) |
+| [003](items/003-integrations-jira-gitlab-ci.md) | Интеграции с Jira / GitLab / CI | бриф | отложено (частично W3, см. 008) |
 | [004](items/004-mobile-clients.md) | Мобильные клиенты | бриф | отложено |
 | [005](items/005-realtime-collaboration.md) | Real-time совместная работа | бриф | отложено |
-| [006](items/006-autotest-management.md) | Управление автотестами | бриф | отложено |
+| [006](items/006-autotest-management.md) | Управление автотестами | бриф | отложено (частично W3, см. 008) |
+| [007](items/007-versioning-reuse.md) | Версионирование кейсов и переиспользование | карта заказчика | обсуждаем (W2) |
+| [008](items/008-result-imports-ci.md) | Импорт результатов автотестов и CI-интеграции | карта заказчика | обсуждаем (W3) |
+| [009](items/009-ai-plugin.md) | AI-модуль как плагин | карта заказчика | обсуждаем (AI-трек) |
+
+Волны развития и стратегия двух треков: [`docs/roadmap.md`](../docs/roadmap.md), ADR-0003.
