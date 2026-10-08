@@ -4,6 +4,8 @@
 
 Фронт — это каталог собранной статики (`frontend/build/web` в репо или `frontend/` в релизном бандле), nginx раздаёт его как есть.
 
+Адрес API вшивается в бандл при сборке (`--dart-define=SUPABASE_URL=...`). Исключение — режим `auto` (`--dart-define=SUPABASE_URL=auto`): адрес не вшивается, а выводится в рантайме из адреса страницы (`Uri.base`). Так как nginx отдаёт и фронт, и прокси `/auth/v1` + `/rest/v1` одним хостом, бандл не привязан к IP/порту/сети и не требует пересборки при переезде стенда (см. «Демо-стенд на Windows»).
+
 ## Установка с нуля
 
 Требования: docker + docker compose; 2 vCPU / 2+ ГБ RAM.
@@ -51,7 +53,39 @@ curl -s http://localhost:<порт>/ | head       # 5. smoke: фронт отв�
 - `./backup.sh` — pg_dump (custom) в `backups/`, ротация 14 штук (`BACKUP_KEEP=30` — хранить 30);
 - восстановление: `./restore.sh backups/casenest-ГГГГММДД-ЧЧММСС.dump` (затирает текущие данные — сначала `backup.sh`);
 - cron: `0 2 * * * /opt/casenest/deploy/backup.sh >> /var/log/casenest-backup.log 2>&1`;
+- Windows-стенд: `deploy/backup.ps1` (та же логика без bash) + Планировщик задач — команды в разделе ниже;
 - периодически проверяй восстановимость на тестовой машине.
+
+## Демо-стенд на Windows (доступ из LAN)
+
+Стенд для показа/тестирования на обычном ПК: тот же docker-compose, фронт собран в режиме `auto` — смена сети/IP не требует пересборки. Настраивалось один раз:
+
+1. **Сборка фронта** (анон-ключ стенда — `ANON_KEY` из `deploy/.env`):
+
+   ```powershell
+   cd frontend
+   flutter build web --release --dart-define=SUPABASE_URL=auto "--dart-define=SUPABASE_ANON_KEY=<anon>"
+   ```
+
+2. **Файрвол** — входящий TCP `NGINX_PORT` для устройств из LAN, при любом профиле сети (иначе Public-профиль Wi-Fi молча режет доступ тестировщикам):
+
+   ```powershell
+   New-NetFirewallRule -DisplayName 'CaseNest stand nginx 8088' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8088 -Profile Any
+   ```
+
+3. **Бэкап по расписанию** (тестовый прогон: `pwsh -File deploy\backup.ps1`):
+
+   ```powershell
+   $action  = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument '-NoProfile -File "<repo>\deploy\backup.ps1"'
+   $trigger = New-ScheduledTaskTrigger -Daily -At 02:00
+   Register-ScheduledTask -TaskName 'CaseNest backup' -Action $action -Trigger $trigger -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable) -Force
+   ```
+
+4. **Сон** — чтобы ПК не уснул посреди тестов: `powercfg /change standby-timeout-ac 0`.
+
+Стенд доступен как `http://<IP-ПК>:8088` с любого устройства той же сети (IP: `ipconfig`; смена IP ничего не ломает — режим `auto`). Наружу торчит только nginx; БД слушает только `127.0.0.1`.
+
+Осторожно: правило файрвола с `-Profile Any` открывает порт и в чужих сетях (кафе/коворкинг) — при переносе ПК с работающим стендом останавливай стек (`docker compose stop`). Порт без слушателя закрыт физически.
 
 ## Переменные
 

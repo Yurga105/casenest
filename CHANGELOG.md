@@ -23,6 +23,8 @@
 - Бэкапы и восстановление: `backup.sh` (pg_dump custom + ротация) / `restore.sh` — round-trip проверен на живом стенде
 - Runbook развёртывания: `deploy/README.md` (включая найденные грабли: `GOTRUE_JWT_AUD`, `search_path=auth` в DSN, сид `auth.identities`, `PGRST_DB_EXTRA_SEARCH_PATH`, занятые порты supabase CLI)
 - Релизный бандл включает `deploy/` и `supabase/seed/`; `.env` и бэкапы в бандл не попадают
+- Режим `auto` для `SUPABASE_URL` (env.dart, make-release.ps1): адрес API не вшивается в бандл, а выводится в рантайме из адреса страницы — same-origin прокси nginx позволяет одному бандлу работать на любом IP/порту без пересборки
+- Windows-демо-стенд (runbook-раздел в deploy/README.md): `deploy/backup.ps1` + Планировщик задач 02:00, правило файрвола для NGINX_PORT (Profile Any), отключение сна; проверен LAN-доступом и e2e на живом стенде
 
 ### Исправлено
 

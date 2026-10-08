@@ -13,6 +13,8 @@ param(
     [string]$Version,                                   # семвер-тег, например v0.4.0
 
     # URL Supabase целевого стенда, вшивается в сборку (у каждого стенда свой).
+    # 'auto' — адрес не вшивается: фронт выводит его из адреса страницы
+    # (self-hosted nginx-стенд: тот же хост раздаёт фронт и /auth/v1, /rest/v1).
     [string]$SupabaseUrl = 'http://127.0.0.1:54321',
 
     # Anon-ключ целевого стенда (публичен по дизайну, данные защищает RLS).
@@ -168,7 +170,7 @@ if (Test-Path $compose) {
 - Git commit: $commit $(if ($dirty) { '(дерево было НЕ чистым на момент сборки)' } else { '(чистое дерево)' })
 - Flutter / Dart:
 $flutterVer
-- Supabase URL, вшитый во фронт: $SupabaseUrl
+- Supabase URL, вшитый во фронт: $SupabaseUrl$(if ($SupabaseUrl -eq 'auto') { ' (авто: адрес API = адрес страницы)' })
 - Схема БД: последняя миграция $lastMigration
 - Docker-образы (из deploy/docker-compose.yml):
 $($imageLines -join "`n")
