@@ -70,7 +70,11 @@ class AuthController extends StateNotifier<AppAuthState> {
           .from('client_members')
           .select('client_id, role, client:clients(id, name)')
           .eq('user_id', user.id)
-          .order('client_id');
+          // ВАЖНО: ascending обязателен — postgrest-dart в order() по
+          // умолчанию сортирует по УБЫВАНИЮ (в отличие от SQL и postgrest-js),
+          // и дефолтным клиентом становился последний по id («Лютик» вместо
+          // «Ромашки»), что ломало e2e-сценарий и ожидания чеклиста.
+          .order('client_id', ascending: true);
       state = AppAuthState(
         status: AuthStatus.authenticated,
         memberships:

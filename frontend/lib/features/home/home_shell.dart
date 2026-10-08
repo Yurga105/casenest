@@ -25,11 +25,30 @@ class HomeShell extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: Row(
+      // Обход движкового бага flutter/flutter#193235: если TreePanel идёт в
+      // дереве РАНЬШЕ route-контейнера (Navigator/ModalScope), семантический
+      // апдейт падает и панель навсегда исчезает из a11y-дерева. Stack
+      // гарантирует, что панель стоит в порядке обхода ПОСЛЕ route-контента,
+      // оставаясь визуально слева.
+      body: Stack(
         children: [
-          const TreePanel(),
-          const VerticalDivider(width: 1),
-          Expanded(child: child),
+          Padding(
+            padding: const EdgeInsets.only(left: 301),
+            child: child,
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: TreePanel(),
+          ),
+          const Positioned(
+            left: 300,
+            top: 0,
+            bottom: 0,
+            width: 1,
+            child: VerticalDivider(width: 1),
+          ),
         ],
       ),
     );

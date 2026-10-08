@@ -158,16 +158,22 @@ class _ClientHeader extends ConsumerWidget {
                           style: Theme.of(context).textTheme.titleMedium),
                     ),
                 ],
-                onChanged: (value) => ref
-                    .read(currentClientIdProvider.notifier)
-                    .state = value,
+                onChanged: (value) {
+                  ref.read(currentClientIdProvider.notifier).state = value;
+                  // Модуль/артефакт в правой панели принадлежат прежнему
+                  // клиенту — возвращаемся на стартовую страницу (регресс:
+                  // список артефактов предыдущего клиента не очищался).
+                  context.go('/');
+                },
               ),
             ),
-            IconButton(
-              tooltip: 'Создать клиента',
-              icon: const Icon(Icons.add_business_outlined),
-              onPressed: () => _createClient(context, ref),
-            ),
+            // Клиентский цикл — компетенция admin (ревизия ADR-0004).
+            if (memberships.any((m) => m.role == MemberRole.admin))
+              IconButton(
+                tooltip: 'Создать клиента',
+                icon: const Icon(Icons.add_business_outlined),
+                onPressed: () => _createClient(context, ref),
+              ),
           ]),
           Align(
             alignment: Alignment.centerLeft,
@@ -191,6 +197,8 @@ class _ClientHeader extends ConsumerWidget {
       // увидеть его в переключателе и в дереве.
       if (newId != null) {
         ref.read(currentClientIdProvider.notifier).state = newId;
+        // Новый клиент пуст — уходим со страницы модуля прежнего клиента.
+        if (context.mounted) context.go('/');
       }
       if (context.mounted) {
         showSnack(context, 'Клиент «$name» создан, вы его админ');

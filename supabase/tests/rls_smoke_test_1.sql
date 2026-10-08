@@ -81,6 +81,14 @@ begin
   select count(*) into n from public.projects where name = 'Test project manager';
   perform pg_temp.assert_expect(n = 1, 'manager mozhet sozdat proekt');
 
+  -- Клиентский цикл — только admin (ревизия ADR-0004).
+  begin
+    insert into public.clients (name) values ('Klient managera');
+    perform pg_temp.assert_expect(false, 'manager NE mozhet sozdat klienta');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'manager NE mozhet sozdat klienta');
+  end;
+
   begin
     insert into public.client_members (client_id, user_id, role)
     values ('b0000000-0000-0000-0000-000000000001',

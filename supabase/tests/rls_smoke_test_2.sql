@@ -9,6 +9,30 @@ drop table if exists _test_results;
 -- Идемпотентность: чистим объекты прошлых прогонов (postgres вне RLS).
 delete from public.artifacts where title like 'Artefakt testera%';
 delete from public.modules where name like 'Modul testera%';
+delete from public.clients where name = 'Klient postoronnego';
+-- Посторонний для bootstrap-теста: audit-триггер создания клиента пишет
+-- user_id с FK на profiles, а profiles_id_fkey требует auth.users
+-- (профиль создастся триггером on_auth_user_created, как в seed).
+insert into auth.users
+  (instance_id, id, aud, role, email, encrypted_password,
+   email_confirmed_at, created_at, updated_at,
+   raw_app_meta_data, raw_user_meta_data,
+   confirmation_token, recovery_token,
+   email_change_token_new, email_change_token_current,
+   phone_change_token, email_change, phone, phone_change)
+values
+  ('00000000-0000-0000-0000-000000000000',
+   'a1000000-0000-0000-0000-000000000009', 'authenticated', 'authenticated',
+   'stranger@casenest.local', crypt('casenest123', gen_salt('bf')),
+   now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}',
+   md5(random()::text || 'p1'), md5(random()::text || 'p2'),
+   md5(random()::text || 'p3'), md5(random()::text || 'p4'),
+   md5(random()::text || 'p5'), '', NULL, '')
+on conflict (id) do nothing;
+insert into public.profiles (id, email, full_name)
+values ('a1000000-0000-0000-0000-000000000009',
+        'stranger@casenest.local', 'Посторонний Постороннев')
+on conflict (id) do update set full_name = excluded.full_name;
 delete from public.tags where name = 'Teg testera';
 delete from public.audit_log
  where table_name = 'artifacts' and action = 'update'
@@ -74,6 +98,14 @@ begin
   exception when insufficient_privilege or check_violation then
     perform pg_temp.assert_expect(true, 'tester NE mozhet sozdat teg');
   end;
+
+  -- Клиентский цикл — только admin (ревизия ADR-0004).
+  begin
+    insert into public.clients (name) values ('Klient testera');
+    perform pg_temp.assert_expect(false, 'tester NE mozhet sozdat klienta');
+  exception when insufficient_privilege or check_violation then
+    perform pg_temp.assert_expect(true, 'tester NE mozhet sozdat klienta');
+  end;
 end $$;
 
 -- ------------------------------------------------------------------
@@ -98,6 +130,19 @@ begin
   perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000009', false);
   select count(*) into n from public.clients;
   perform pg_temp.assert_expect(n = 0, 'postoronnii ne vidit klientov');
+
+  -- Bootstrap (ревизия ADR-0004): пользователь без клиентов создаёт
+  -- первый и становится его admin.
+  insert into public.clients (name) values ('Klient postoronnego');
+  select count(*) into n from public.clients where name = 'Klient postoronnego';
+  perform pg_temp.assert_expect(n = 1, 'novichok mozhet sozdat pervogo klienta');
+  perform set_config('role', 'postgres', false);
+  select count(*) into n from public.client_members m
+    join public.clients c on c.id = m.client_id
+   where c.name = 'Klient postoronnego' and m.role = 'admin'
+     and m.user_id = 'a1000000-0000-0000-0000-000000000009';
+  perform pg_temp.assert_expect(n = 1, 'novichok stal adminom novogo klienta');
+  perform set_config('role', 'authenticated', false);
 end $$;
 
 -- ------------------------------------------------------------------

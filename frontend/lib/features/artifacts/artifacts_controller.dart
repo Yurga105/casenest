@@ -102,7 +102,10 @@ class ArtifactsController extends StateNotifier<ArtifactListState> {
   }
 }
 
-final artifactsProvider = StateNotifierProvider.family<ArtifactsController,
-    ArtifactListState, String>(
+// autoDispose: список живёт, пока открыта страница модуля — каждый заход
+// загружает свежие данные (регресс: после создания/удаления артефакта
+// список показывал застывший снимок).
+final artifactsProvider = StateNotifierProvider.autoDispose
+    .family<ArtifactsController, ArtifactListState, String>(
   (ref, moduleId) => ArtifactsController(moduleId),
 );

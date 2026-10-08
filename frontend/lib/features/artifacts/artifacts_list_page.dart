@@ -80,6 +80,10 @@ class ArtifactsListPage extends ConsumerWidget {
             priority: priority,
           );
           ref.invalidate(artifactDetailProvider(artifact.id));
+          // Страховка к autoDispose: список модуля перезагрузится и в тот
+          // момент, когда страница ещё смонтирована (регресс: созданный
+          // артефакт не появлялся в списке).
+          ref.invalidate(artifactsProvider(moduleId));
           return artifact;
         } catch (e) {
           if (context.mounted) {

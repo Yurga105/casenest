@@ -6,6 +6,7 @@ import '../../shared/widgets.dart';
 import '../audit/audit_view.dart';
 import '../tree/tree_controller.dart';
 import 'artifact_repository.dart';
+import 'artifacts_controller.dart';
 import 'checklist_editor.dart';
 import 'metadata_card.dart';
 import 'steps_editor.dart';
@@ -118,6 +119,9 @@ class ContentTab extends ConsumerWidget {
     if (!ok || !context.mounted) return;
     try {
       await deleteArtifact(artifact.id);
+      // Список модуля перезагрузится свежим (регресс: удалённый артефакт
+      // оставался в списке).
+      ref.invalidate(artifactsProvider(artifact.moduleId));
       if (context.mounted) context.go('/m/${artifact.moduleId}');
     } catch (e) {
       if (context.mounted) {
