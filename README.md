@@ -13,7 +13,7 @@
 ```
 frontend/     Flutter Web-приложение
 supabase/     SQL-миграции, seed-данные, конфиг локального окружения
-deploy/       прод-стек: docker-compose, nginx, бэкапы (в работе, см. ADR-0005)
+deploy/       self-hosted стек: docker-compose, nginx, бэкапы, runbook (deploy/README.md, ADR-0005)
 archive/      релиз-манифесты по версиям (текстовые; бинари — в GitHub Releases)
 docs/         техдокументация: схема БД, матрица ролей, деплой
 knowledge/    база знаний: бриф, ADR, гайды, глоссарий
@@ -31,6 +31,7 @@ scripts/      вспомогательные скрипты (установка 
 
 - Версии — git-теги SemVer `vX.Y.Z`, история изменений — `CHANGELOG.md`
 - Сборка релизного бандла: `pwsh -File scripts\make-release.ps1 -Version v0.4.0 -SupabaseUrl <url стенда>`
+- Развёртывание self-hosted стенда (docker compose + бэкапы + обновление): `deploy/README.md`
 - Политика дистрибуции on-prem и двухслойного релиз-архива — `knowledge/adr/0005-onprem-distribution-versioning.md` и `archive/README.md`
 
 ## Принципы

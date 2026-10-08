@@ -19,9 +19,10 @@ node_modules/
 supabase/.branches/
 supabase/.temp/
 
-# --- Deploy secrets ---
+# --- Deploy secrets / артефакты стенда ---
 deploy/.env
 deploy/**/*.env
+deploy/backups/
 
 # --- Logs / OS ---
 *.log

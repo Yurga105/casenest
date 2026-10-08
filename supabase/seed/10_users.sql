@@ -39,6 +39,25 @@ values
    md5(random()::text || 'd3'), md5(random()::text || 'd4'),
    md5(random()::text || 'd5'), '', NULL, '');
 
+-- Идентичности email-провайдера: в self-hosted GoTrue-миграция backfill_email_identity
+-- может прийти после сида и упасть на NOT NULL provider_id, поэтому создаём сами
+insert into auth.identities
+  (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at, id)
+values
+  ('', 'a1000000-0000-0000-0000-000000000001',
+   '{"sub":"a1000000-0000-0000-0000-000000000001","email":"admin@casenest.local"}',
+   'email', now(), now(), now(), 'a1000000-0000-0000-0000-000000000001'),
+  ('', 'a1000000-0000-0000-0000-000000000002',
+   '{"sub":"a1000000-0000-0000-0000-000000000002","email":"manager@casenest.local"}',
+   'email', now(), now(), now(), 'a1000000-0000-0000-0000-000000000002'),
+  ('', 'a1000000-0000-0000-0000-000000000003',
+   '{"sub":"a1000000-0000-0000-0000-000000000003","email":"tester@casenest.local"}',
+   'email', now(), now(), now(), 'a1000000-0000-0000-0000-000000000003'),
+  ('', 'a1000000-0000-0000-0000-000000000004',
+   '{"sub":"a1000000-0000-0000-0000-000000000004","email":"viewer@casenest.local"}',
+   'email', now(), now(), now(), 'a1000000-0000-0000-0000-000000000004')
+on conflict do nothing;
+
 -- Профили созданы триггером on_auth_user_created — дополняем ФИО
 update public.profiles set full_name = 'Анна Админова'
 where id = 'a1000000-0000-0000-0000-000000000001';

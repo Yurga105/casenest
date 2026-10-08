@@ -59,11 +59,16 @@ New-Item "$staging\supabase\migrations" -ItemType Directory -Force | Out-Null
 
 Copy-Item "$repo\frontend\build\web\*" "$staging\frontend" -Recurse -Force
 Copy-Item "$repo\supabase\migrations\*.sql" "$staging\supabase\migrations" -Force
+if (Test-Path "$repo\supabase\seed") {
+    New-Item "$staging\supabase\seed" -ItemType Directory -Force | Out-Null
+    Copy-Item "$repo\supabase\seed\*.sql" "$staging\supabase\seed" -Force
+}
 
 if (Test-Path "$repo\deploy") {
     Copy-Item "$repo\deploy" "$staging\deploy" -Recurse -Force
-    # секреты не ездят в бандле
+    # секреты и локальные бэкапы не ездят в бандле
     Get-ChildItem "$staging\deploy" -Recurse -Include '*.env' -File | Remove-Item -Force
+    if (Test-Path "$staging\deploy\backups") { Remove-Item "$staging\deploy\backups" -Recurse -Force }
 } else {
     Write-Output 'ВНИМАНИЕ: deploy/ не существует — бандл собран без прод-стека (см. ADR-0005, Трек 1).'
 }
@@ -86,14 +91,15 @@ Supabase URL (вшит во фронт): $SupabaseUrl
 # Развёртывание Casenest $Version с нуля
 
 1. Требования: docker + docker compose; 2 vCPU / 2+ ГБ RAM.
-2. ``deploy/.env`` из ``deploy/.env.example`` — СВОИ секреты (POSTGRES_PASSWORD, JWT_SECRET и пр.).
-3. ``docker compose up -d`` (postgres, auth, postgrest, nginx).
-4. Применить схему: миграции из ``supabase/migrations`` по порядку
-   (``supabase db push --db-url ...`` или psql по одной).
-5. Фронт и API раздаёт nginx из этого бандла — ничего дополнительно собирать не нужно.
-6. Обновление до новой версии: pg_dump -> новый бандл (deploy + миграции + frontend) -> runbook в deploy/.
+2. Секреты: ``cd deploy && node gen-keys.js > .env`` (без node на сервере — docker-вариант
+   в deploy/README.md); впиши в .env свои SITE_URL / API_EXTERNAL_URL / NGINX_PORT.
+3. ``docker compose up -d`` — postgres, auth, postgrest, nginx; миграции и гранты
+   применятся автоматически (контейнер migrate), при APPLY_SEED=true — и демо-данные.
+4. Фронт и API раздаёт nginx из этого бандла — ничего дополнительно собирать не нужно.
+5. Обновление до новой версии: backup.sh -> новый бандл -> ``docker compose up -d``
+   (migrate дозакатает новые миграции). Бэкапы и откат — runbook в deploy/README.md.
 
-Подробно: deploy/README (runbook), archive/README.md, ADR-0005.
+Подробно: deploy/README.md (runbook), archive/README.md, ADR-0005.
 "@ | Set-Content "$staging\RESTORE.md" -Encoding utf8
 
 # --- 3. Бандл + SHA256 ---------------------------------------------------------
