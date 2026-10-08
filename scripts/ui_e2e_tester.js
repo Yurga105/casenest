@@ -18,12 +18,17 @@
 // Запуск: node scripts/ui_e2e_tester.js
 const puppeteer = require('puppeteer-core');
 
-// BASE_URL / E2E_EMAIL / E2E_PASSWORD — оверрайды (прогон против deploy-стенда:
-//   BASE_URL=http://127.0.0.1:8088 node scripts/ui_e2e_tester.js).
+// BASE_URL / E2E_EMAIL / E2E_PASSWORD / E2E_BROWSER — оверрайды (прогон против
+//   deploy-стенда: BASE_URL=http://127.0.0.1:8088 node scripts/ui_e2e_tester.js).
+//   E2E_BROWSER — путь к Chromium-браузеру (Edge/Chrome/Chromium). Дефолт — Edge;
+//   отдельные сборки Edge умирают при headless-запуске под puppeteer с Code: 0
+//   (замечено на 154.0.4258.62) — тогда прогоняем через Chrome:
+//   E2E_BROWSER="C:\Program Files\Google\Chrome\Application\chrome.exe" node ...
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8080';
 const EMAIL = process.env.E2E_EMAIL || 'tester@casenest.local';
 const PASSWORD = process.env.E2E_PASSWORD || 'casenest123';
-const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const EDGE = process.env.E2E_BROWSER ||
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const TS = Date.now().toString().slice(-6); // уникальность имён между прогонами
 const MODULE = `M e2e ${TS}`;
 const CASE = `TC e2e ${TS}`;

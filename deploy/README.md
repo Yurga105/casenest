@@ -82,6 +82,6 @@ curl -s http://localhost:<порт>/rest/v1/ -H "apikey: <anon>"   # живой 
 - **GoTrue не создаёт схему `auth`** — её создаёт `db-init.sh` при первом initdb (только на чистом volume).
 - **`search_path=auth` в DSN GoTrue обязателен**: его рабочие запросы (`users`, `refresh_tokens`...) не квалифицируют схему. Без него — `relation "users" does not exist` при живых таблицах.
 - **`GOTRUE_JWT_AUD=authenticated` обязателен**: password-grant ищет юзера по `aud`. Без него сид-аккаунты (`aud='authenticated'`) получают 400 `invalid_credentials`, при том что созданные через API — работают.
-- **Сид создаёт `auth.identities`**: иначе GoTrue-миграция `backfill_email_identity` (может прийти после сида) падает на `NOT NULL provider_id`.
+- **Сид создаёт `auth.identities`**: иначе GoTrue-миграция `backfill_email_identity` (может прийти после сида) падает на `NOT NULL provider_id`. Важно: `provider_id` = id пользователя — в таблице есть `UNIQUE(provider_id, provider)`, и одинаковый пустой `provider_id` у всех сид-аккаунтов молча съедается `on conflict` (вставится только первый, у остальных identity не будет; на логин не влияет, но данные кривые).
 - **`PGRST_DB_EXTRA_SEARCH_PATH=public`**: схемы `extensions` в чистом postgres нет; с дефолтным `public,extensions` PostgREST не строит schema cache (503/PGRST002).
 - **`PGRST_LOG_LEVEL`**: допустимы `crit/error/warn/info` (не `log`).
