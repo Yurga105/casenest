@@ -27,3 +27,7 @@ deploy/**/*.env
 *.log
 .DS_Store
 Thumbs.db
+
+# --- Release artifacts (двухслойный архив, см. archive/README.md) ---
+archive/_staging/
+archive/dist/

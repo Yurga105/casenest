@@ -13,7 +13,8 @@
 ```
 frontend/     Flutter Web-приложение
 supabase/     SQL-миграции, seed-данные, конфиг локального окружения
-deploy/       прод-стек: docker-compose, nginx, бэкапы
+deploy/       прод-стек: docker-compose, nginx, бэкапы (в работе, см. ADR-0005)
+archive/      релиз-манифесты по версиям (текстовые; бинари — в GitHub Releases)
 docs/         техдокументация: схема БД, матрица ролей, деплой
 knowledge/    база знаний: бриф, ADR, гайды, глоссарий
 backlog/      бэклог и хотелки заказчика
@@ -25,6 +26,12 @@ scripts/      вспомогательные скрипты (установка 
 См. `knowledge/guides/setup-dev.md`.
 
 Коротко: Flutter SDK + Docker Desktop + Supabase CLI → `supabase start` → миграции и seed применяются автоматически → `flutter run -d chrome`.
+
+## Релизы и версионирование
+
+- Версии — git-теги SemVer `vX.Y.Z`, история изменений — `CHANGELOG.md`
+- Сборка релизного бандла: `pwsh -File scripts\make-release.ps1 -Version v0.4.0 -SupabaseUrl <url стенда>`
+- Политика дистрибуции on-prem и двухслойного релиз-архива — `knowledge/adr/0005-onprem-distribution-versioning.md` и `archive/README.md`
 
 ## Принципы
 
