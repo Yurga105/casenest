@@ -30,6 +30,8 @@ audit_log (денормализованный client_id, без FK — пере�
 | `profiles` | id + email + ФИО; наполняется триггером `on_auth_user_created` |
 | `audit_log` | кто/когда/что; см. ниже |
 
+Во все таблицы дерева ниже `projects` (`modules`, `artifacts`, `steps`, `checklist_items`, `artifact_tags`) денормализован `client_id` — для аудита каскадных удалений (бэклог 010, миграция `20260101000021`): заполняется триггером `fill_client_id`, FK на `clients` намеренно нет. `audit_row_change` берёт `client_id` из самой строки, поэтому каскады любого уровня аудитируются корректно.
+
 ## Поиск
 
 - GIN-индексы pg_trgm по `artifacts.title` и `coalesce(description, '')` — быстрый `ILIKE '%…%'` поиск.

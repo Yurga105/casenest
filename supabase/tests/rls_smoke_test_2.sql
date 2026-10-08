@@ -66,8 +66,8 @@ begin
   perform pg_temp.assert_expect(n = 1, 'tester mozhet sozdat artefakt');
 
   -- Ревизия ADR-0004 (2026-10-07): tester ведёт структуру наравне
-  -- с manager/admin. Модуль пустой — удаление не задевает каскадный
-  -- баг аудита (бэклог 010).
+  -- с manager/admin. Каскадный баг аудита (бэклог 010) закрыт миграцией
+  -- 20260101000021: модуль удаляем С артефактом и шагом внутри.
   insert into public.modules (project_id, name)
   values ('c0000000-0000-0000-0000-000000000001', 'Modul testera');
   select count(*) into n from public.modules where name = 'Modul testera';
@@ -78,17 +78,32 @@ begin
   select count(*) into n from public.modules where name = 'Modul testera v2';
   perform pg_temp.assert_expect(n = 1, 'tester mozhet pereimenovat modul');
 
+  insert into public.artifacts (module_id, type, title)
+  select id, 'test_case', 'Artefakt v module'
+    from public.modules where name = 'Modul testera v2';
+  insert into public.steps (artifact_id, position, action)
+  select id, 1, 'Shag v module'
+    from public.artifacts where title = 'Artefakt v module';
+
   delete from public.modules where name = 'Modul testera v2';
   select count(*) into n from public.modules where name like 'Modul testera%';
-  perform pg_temp.assert_expect(n = 0, 'tester mozhet udalit modul');
+  perform pg_temp.assert_expect(n = 0, 'tester udalyaet modul s kontentom (kaskad 010)');
 
   -- Новая модель (ADR-0004): удаление кейсов — прерогатива тестировщика.
+  -- Бэклог 010 (закрыт 20260101000021): артефакт СО ШАГОМ И ПУНКТОМ —
+  -- каскадное удаление больше не ломает аудит (client_id в самой строке).
   insert into public.artifacts (module_id, type, title)
   values ('d0000000-0000-0000-0000-000000000001', 'test_case',
           'Artefakt na udalenie');
+  insert into public.steps (artifact_id, position, action)
+  select id, 1, 'Udalit kaskadom'
+    from public.artifacts where title = 'Artefakt na udalenie';
+  insert into public.checklist_items (artifact_id, position, content)
+  select id, 1, 'Punkt na udalenie'
+    from public.artifacts where title = 'Artefakt na udalenie';
   delete from public.artifacts where title = 'Artefakt na udalenie';
   select count(*) into n from public.artifacts where title = 'Artefakt na udalenie';
-  perform pg_temp.assert_expect(n = 0, 'tester mozhet udalit artefakt');
+  perform pg_temp.assert_expect(n = 0, 'tester udalyaet artefakt so shagami (kaskad 010)');
 
   -- Словарь тегов ведёт только admin.
   begin
@@ -161,6 +176,12 @@ begin
    where table_name = 'artifacts' and action = 'update'
      and changed_data -> 'new' ->> 'title' = 'Artefakt testera v2';
   perform pg_temp.assert_expect(n = 1, 'audit_log fiksiruet update s diff');
+
+  -- Бэклог 010: каскадное удаление детей аудитируется с корректным client_id
+  select count(*) into n from public.audit_log
+   where table_name = 'steps' and action = 'delete'
+     and changed_data ->> 'action' = 'Udalit kaskadom';
+  perform pg_temp.assert_expect(n >= 1, 'audit fiksiruet kaskadnoe udalenie shaga (010)');
 
   begin
     insert into public.audit_log (client_id, table_name, action)
