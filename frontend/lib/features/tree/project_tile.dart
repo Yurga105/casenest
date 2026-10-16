@@ -1,54 +1,103 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../shared/widgets.dart';
+import '../../core/design_tokens.dart';
+import '../../../shared/widgets.dart';
 import 'module_tile.dart';
 import 'tree_controller.dart';
+import 'tree_row.dart';
 
-/// Плитка проекта: раскрывается в дерево модулей.
+/// Узел проекта: строка-раскрывашка (шеврон, 500-й вес) + дерево модулей.
+/// Раскрытие — анимацией высоты 160 мс, дети — с отступом уровня 14px.
 class ProjectTile extends ConsumerWidget {
   const ProjectTile({
     super.key,
     required this.project,
     required this.expanded,
+    required this.selectedModuleId,
     required this.onToggle,
   });
 
   final Project project;
-  final Set<String> expanded;
-  final void Function(String id) onToggle;
+  final bool expanded;
+  final String? selectedModuleId;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final membership = ref.watch(currentMembershipProvider)!;
     final modules = ref.watch(modulesProvider(project.id));
-    return ExpansionTile(
-      initiallyExpanded: expanded.contains(project.id),
-      onExpansionChanged: (_) => onToggle(project.id),
-      title: Text(project.name),
-      childrenPadding: const EdgeInsets.only(left: 12),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        modules.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(12),
-            child: CircularProgressIndicator(),
-          ),
-          error: (e, _) => Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text('Ошибка: $e'),
-          ),
-          data: (items) => ModuleChildren(
-            projectId: project.id,
-            modules: items,
-            parentId: null,
-            membership: membership,
+        TreeRow(
+          label: project.name,
+          onTap: onToggle,
+          chevron: true,
+          expanded: expanded,
+          emphasized: true,
+          onQuickAdd: membership.role.canManageStructure
+              ? () => _createModule(context, ref)
+              : null,
+          quickAddTooltip: 'Добавить модуль',
+        ),
+        // Раскрытие: высота анимируется 160 мс, ClipRect — без «вылезаний».
+        ClipRect(
+          child: AnimatedSize(
+            duration: AppTokens.durBase,
+            curve: AppTokens.curve,
+            alignment: Alignment.topCenter,
+            child: !expanded
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(left: AppTokens.indent),
+                    child: modules.when(
+                      loading: () => const Padding(
+                        padding: EdgeInsets.all(AppTokens.sp3),
+                        child: Center(
+                          child: SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                      error: (e, _) => Padding(
+                        padding: const EdgeInsets.all(AppTokens.sp3),
+                        child: Text('Ошибка: $e',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                      data: (items) => ModuleChildren(
+                        projectId: project.id,
+                        modules: items,
+                        parentId: null,
+                        membership: membership,
+                        selectedModuleId: selectedModuleId,
+                      ),
+                    ),
+                  ),
           ),
         ),
       ],
     );
   }
+
+  /// Быстрое создание модуля первого уровня (hover-кнопка «+» проекта).
+  Future<void> _createModule(BuildContext context, WidgetRef ref) async {
+    final name = await promptDialog(context, title: 'Новый модуль');
+    if (name == null) return;
+    try {
+      await createModule(project.id, null, name);
+      ref.invalidate(modulesProvider(project.id));
+    } catch (e) {
+      if (context.mounted) {
+        showSnack(context, 'Не удалось создать модуль: $e', error: true);
+      }
+    }
+  }
 }
 
-/// Список дочерних модулей + кнопка создания модуля.
+/// Список дочерних модулей + кнопка создания («Модуль»/«Подмодуль» —
+/// в т.ч. тач-фолбэк hover-кнопки «+»; по этим меткам кликает e2e).
 class ModuleChildren extends ConsumerWidget {
   const ModuleChildren({
     super.key,
@@ -56,27 +105,38 @@ class ModuleChildren extends ConsumerWidget {
     required this.modules,
     required this.parentId,
     required this.membership,
+    this.selectedModuleId,
   });
 
   final String projectId;
   final List<ModuleNode> modules;
   final String? parentId;
   final Membership membership;
+  final String? selectedModuleId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final children =
-        modules.where((m) => m.parentModuleId == parentId).toList();
+    final children = modules.where((m) => m.parentModuleId == parentId).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final module in children)
-          ModuleTile(module: module, modules: modules, projectId: projectId),
+          ModuleTile(
+            key: ValueKey(module.id),
+            module: module,
+            modules: modules,
+            projectId: projectId,
+            selectedModuleId: selectedModuleId,
+          ),
         if (membership.role.canManageStructure)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              icon: const Icon(Icons.add, size: 16),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, AppTokens.rowH),
+              ),
+              icon: const Icon(Icons.add, size: AppTokens.iconSm),
               label: Text(parentId == null ? 'Модуль' : 'Подмодуль'),
               onPressed: () => _createModule(context, ref),
             ),

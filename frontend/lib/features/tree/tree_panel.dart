@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/design_tokens.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
-import 'project_tile.dart';
+import 'case_tree.dart';
 import 'tree_controller.dart';
 
 /// Панель слева: выбор клиента, дерево проектов и модулей, сервисные кнопки.
@@ -16,41 +17,23 @@ class TreePanel extends ConsumerStatefulWidget {
 }
 
 class _TreePanelState extends ConsumerState<TreePanel> {
-  final Set<String> _expanded = {};
-
   @override
   Widget build(BuildContext context) {
     final membership = ref.watch(currentMembershipProvider);
     if (membership == null) return const SizedBox.shrink();
-    final projects = ref.watch(projectsProvider(membership.clientId));
     return SizedBox(
       width: 300,
       child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        // Спецификация v2: сайдбар — slate-50 (в тёмной — slate-900).
+        color: AppPalette.of(context).surfaceSidebar,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ClientHeader(membership: membership),
             const Divider(height: 1),
-            Expanded(
-              child: projects.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Ошибка: $e')),
-                data: (items) => ListView(
-                  children: [
-                    for (final project in items)
-                      ProjectTile(
-                        key: ValueKey(project.id),
-                        project: project,
-                        expanded: _expanded,
-                        onToggle: (id) => setState(() => _expanded.contains(id)
-                            ? _expanded.remove(id)
-                            : _expanded.add(id)),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            // Изолированный компонент дерева: данные, раскрытие уровней и
+            // состояния — внутри CaseTree.
+            Expanded(child: CaseTree(membership: membership)),
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.all(8),
@@ -155,7 +138,7 @@ class _ClientHeader extends ConsumerWidget {
                       value: m.clientId,
                       child: Text(m.client.name,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium),
+                          style: Theme.of(context).textTheme.titleLarge),
                     ),
                 ],
                 onChanged: (value) {
