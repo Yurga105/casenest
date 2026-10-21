@@ -3,7 +3,9 @@
 Заметные изменения Casenest. Формат — Keep a Changelog, версии — SemVer `vX.Y.Z` (MVP-этап = `0.x`).
 Политика релизов и архивов: ADR-0005, `archive/README.md`, сборка — `scripts/make-release.ps1`.
 
-## [Unreleased] — кандидат в v0.4.0 (MVP)
+## [Unreleased]
+
+## [v0.4.0] — 2026-10-21 (MVP)
 
 ### Добавлено
 
