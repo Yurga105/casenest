@@ -15,6 +15,11 @@ frontend/lib/**/*.g.dart.bak
 # --- Node (scripts/) ---
 node_modules/
 
+# --- Python (scripts/cn_sync) ---
+__pycache__/
+*.pyc
+.pytest_cache/
+
 # --- Supabase local ---
 supabase/.branches/
 supabase/.temp/
@@ -32,3 +37,4 @@ Thumbs.db
 # --- Release artifacts (двухслойный архив, см. archive/README.md) ---
 archive/_staging/
 archive/dist/
+.aider*

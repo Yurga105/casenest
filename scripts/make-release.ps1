@@ -4,7 +4,8 @@
 #   2) формирует archive/_staging/<версия>/: frontend + снапшот supabase/migrations + deploy/ + RESTORE.md;
 #   3) пакует archive/dist/casenest-<версия>.tar.gz и считает SHA256;
 #   4) готовит текстовый манифест archive/<версия>/ (RELEASE_NOTES, SHA256SUMS, provenance) — его коммитим.
-# Запуск: pwsh -File scripts\make-release.ps1 -Version v0.4.0 -SupabaseUrl https://casenest.example.com
+# Запуск: pwsh -File scripts\make-release.ps1 -Version v0.4.0 [-SupabaseUrl auto] [-SupabaseAnonKey <ключ>]
+#   по умолчанию: SUPABASE_URL=auto + SUPABASE_ANON_KEY из deploy/.env
 # Дальше руками: ревью манифеста → коммит → git tag → бандл в GitHub Release тега.
 
 param(
@@ -15,9 +16,11 @@ param(
     # URL Supabase целевого стенда, вшивается в сборку (у каждого стенда свой).
     # 'auto' — адрес не вшивается: фронт выводит его из адреса страницы
     # (self-hosted nginx-стенд: тот же хост раздаёт фронт и /auth/v1, /rest/v1).
-    [string]$SupabaseUrl = 'http://127.0.0.1:54321',
+    [string]$SupabaseUrl = 'auto',
 
     # Anon-ключ целевого стенда (публичен по дизайну, данные защищает RLS).
+    # По умолчанию — SUPABASE_ANON_KEY из deploy/.env. Бандл без ключа молча
+    # получил бы demo-ключ env.dart и работал бы только на dev-стеке (инцидент 2026-10-21).
     [string]$SupabaseAnonKey = ''
 )
 
@@ -40,6 +43,18 @@ if ($dirty) {
 $commit = (git -C $repo rev-parse HEAD).Trim()
 
 # --- 1. Сборка frontend --------------------------------------------------------
+if (-not $SupabaseAnonKey) {
+    $envFile = Join-Path $repo 'deploy\.env'
+    if (Test-Path $envFile) {
+        foreach ($line in Get-Content $envFile) {
+            if ($line -match '^\s*SUPABASE_ANON_KEY=(?<v>\S+)\s*$') { $SupabaseAnonKey = $Matches['v']; break }
+        }
+    }
+    if (-not $SupabaseAnonKey) {
+        throw "SUPABASE_ANON_KEY не задан и не найден в deploy\.env — задай -SupabaseAnonKey (бандл без ключа получит demo-ключ env.dart)."
+    }
+}
+
 Step 'flutter build web --release'
 Push-Location "$repo\frontend"
 try {

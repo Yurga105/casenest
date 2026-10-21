@@ -14,7 +14,6 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _isSignUp = false;
   bool _busy = false;
 
   @override
@@ -27,19 +26,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Future<void> _submit() async {
     setState(() => _busy = true);
     try {
-      if (_isSignUp) {
-        await ref
-            .read(authControllerProvider.notifier)
-            .signUp(_email.text.trim(), _password.text);
-        if (mounted) {
-          showSnack(context,
-              'Аккаунт создан. Если подтверждение email включено — проверьте почту.');
-        }
-      } else {
-        await ref
-            .read(authControllerProvider.notifier)
-            .signIn(_email.text.trim(), _password.text);
-      }
+      await ref
+          .read(authControllerProvider.notifier)
+          .signIn(_email.text.trim(), _password.text);
     } catch (e) {
       if (mounted) showSnack(context, 'Ошибка входа: $e', error: true);
     } finally {
@@ -88,14 +77,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _busy ? null : _submit,
-                    child: Text(_isSignUp ? 'Зарегистрироваться' : 'Войти'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                    child: Text(_isSignUp
-                        ? 'Уже есть аккаунт? Войти'
-                        : 'Нет аккаунта? Зарегистрироваться'),
+                    child: const Text('Войти'),
                   ),
                 ],
               ),

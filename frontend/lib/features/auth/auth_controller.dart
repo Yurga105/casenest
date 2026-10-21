@@ -91,10 +91,6 @@ class AuthController extends StateNotifier<AppAuthState> {
     // onAuthStateChange перезагрузит состояние
   }
 
-  Future<void> signUp(String email, String password) async {
-    await _supabase.auth.signUp(email: email, password: password);
-  }
-
   /// Self-serve создание клиента: создатель становится admin (триггер БД).
   /// Без .select(): PostgREST выполняет INSERT ... RETURNING, а PostgreSQL
   /// проверяет возвращаемые строки и по SELECT-политике clients_select_member

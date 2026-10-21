@@ -4,7 +4,7 @@
 
 ## Стек
 
-- **Frontend:** Flutter Web — `flutter_riverpod`, `go_router`, `freezed`, `supabase_flutter`
+- **Frontend:** Flutter Web — `flutter_riverpod`, `go_router`, `supabase_flutter`; доменные модели — рукописные, без codegen (ADR-0002)
 - **Backend:** self-hosted Supabase (Postgres + Auth + PostgREST + RLS по `client_id`)
 - **Инфраструктура:** Docker Compose на своём сервере, nginx, бэкапы Postgres
 
@@ -16,21 +16,22 @@ supabase/     SQL-миграции, seed-данные, конфиг локаль
 deploy/       self-hosted стек: docker-compose, nginx, бэкапы, runbook (deploy/README.md, ADR-0005)
 archive/      релиз-манифесты по версиям (текстовые; бинари — в GitHub Releases)
 docs/         техдокументация: схема БД, матрица ролей, деплой
-knowledge/    база знаний: бриф, ADR, гайды, глоссарий
+knowledge/    база знаний: бриф, ADR, глоссарий
 backlog/      бэклог и хотелки заказчика
 scripts/      вспомогательные скрипты (установка окружения и т.п.)
 ```
 
 ## Быстрый старт (dev)
 
-См. `knowledge/guides/setup-dev.md`.
-
-Коротко: Flutter SDK + Docker Desktop + Supabase CLI → `supabase start` → миграции и seed применяются автоматически → `flutter run -d chrome`.
+1. Окружение: Flutter SDK, Docker Desktop, Supabase CLI (`npm i -g supabase`).
+2. Из корня репозитория: `npx supabase start` — поднимает локальный стек, миграции и seed применяются автоматически.
+3. `pwsh -File scripts\run-frontend.ps1` (или `cd frontend; flutter run -d chrome`).
+4. Вход — демо-аккаунтом из `supabase/seed/` (admin@casenest.local, пароль — в seed-файле).
 
 ## Релизы и версионирование
 
 - Версии — git-теги SemVer `vX.Y.Z`, история изменений — `CHANGELOG.md`
-- Сборка релизного бандла: `pwsh -File scripts\make-release.ps1 -Version v0.4.0 -SupabaseUrl <url стенда>`
+- Сборка релизного бандла: `pwsh -File scripts\make-release.ps1 -Version v0.4.0` (по умолчанию `SUPABASE_URL=auto` + anon-ключ из `deploy/.env`; для стороннего стенда — `-SupabaseUrl <url> -SupabaseAnonKey <ключ>`)
 - Развёртывание self-hosted стенда (docker compose + бэкапы + обновление): `deploy/README.md`
 - Политика дистрибуции on-prem и двухслойного релиз-архива — `knowledge/adr/0005-onprem-distribution-versioning.md` и `archive/README.md`
 

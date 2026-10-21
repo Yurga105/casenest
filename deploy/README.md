@@ -60,12 +60,14 @@ curl -s http://localhost:<порт>/ | head       # 5. smoke: фронт отв�
 
 Стенд для показа/тестирования на обычном ПК: тот же docker-compose, фронт собран в режиме `auto` — смена сети/IP не требует пересборки. Настраивалось один раз:
 
-1. **Сборка фронта** (анон-ключ стенда — `ANON_KEY` из `deploy/.env`):
+1. **Сборка фронта** — `pwsh -File scripts\build-frontend.ps1`: сам вшивает `SUPABASE_URL=auto` и `SUPABASE_ANON_KEY` из `deploy/.env`. Равносильная ручная команда:
 
    ```powershell
    cd frontend
    flutter build web --release --dart-define=SUPABASE_URL=auto "--dart-define=SUPABASE_ANON_KEY=<anon>"
    ```
+
+   ВАЖНО: сборка «просто» `flutter build web --release` без defines вшивает дефолты `frontend/lib/core/env.dart` — dev-стек `127.0.0.1:54321` + demo-ключ. Бандл на стенде начнёт ходить за авторизацией в дев-стек, и логин сломается, как только тот не отвечает (`ERR_EMPTY_RESPONSE`, инцидент 2026-10-21).
 
 2. **Файрвол** — входящий TCP `NGINX_PORT` для устройств из LAN, при любом профиле сети (иначе Public-профиль Wi-Fi молча режет доступ тестировщикам):
 
@@ -89,7 +91,31 @@ curl -s http://localhost:<порт>/ | head       # 5. smoke: фронт отв�
 
 ## Переменные
 
-Полный справочник — `.env.example`. Главное: `APPLY_SEED=false` на проде заказчика; `DISABLE_SIGNUP=true` после заведения пользователей; `DB_BIND=127.0.0.1` не светить БД наружу.
+Полный справочник — `.env.example`. Главное: `APPLY_SEED=false` на проде заказчика; `DISABLE_SIGNUP=true` (саморегистрация закрыта, пользователей заводит админ — см. «Заведение пользователей»); `DB_BIND=127.0.0.1` не светить БД наружу.
+
+## Заведение пользователей
+
+Саморегистрация закрыта: `DISABLE_SIGNUP=true` по умолчанию, эндпоинт `/auth/v1/signup` отклоняет запросы. Аккаунты заводит администратор стенда.
+
+Скрипт (из корня репо; service-ключ и порт стенда читаются из `deploy/.env`, пользователь создаётся сразу подтверждённым):
+
+```powershell
+powershell -File scripts/provision_user.ps1 -Email user@company.local -FullName 'Иван Иванов'
+# -Password не задан — пароль генерируется и печатается в выводе
+```
+
+Без PowerShell — curl (service-ключ из `deploy/.env`):
+
+```sh
+curl -s -X POST "http://<host>:<порт>/auth/v1/admin/users" \
+  -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@company.local","password":"<пароль>","email_confirm":true}'
+```
+
+Дальше: админ добавляет пользователя в клиент на странице «Участники» (роль admin / manager / tester / viewer). Пользователь без единого членства при первом входе может сам создать клиента и станет его admin (bootstrap — так на чистом стенде с `APPLY_SEED=false` заводят первого администратора).
+
+Смена/сброс пароля — admin API `PUT /auth/v1/admin/users/<id>` (поле `password`); self-service сброс не работает (SMTP выключен).
 
 ## Безопасность / харднинг
 
@@ -97,7 +123,7 @@ curl -s http://localhost:<порт>/ | head       # 5. smoke: фронт отв�
 - **anon-ключ** публичен по дизайну (данные защищает RLS) и вшивается во фронт при сборке. **service_role — секретен.**
 - **Ротация JWT_SECRET** инвалидирует все сессии и оба ключа — перегенерируй `.env` (gen-keys.js) и пересобери фронт.
 - **Упрощение v1**: GoTrue и migrate ходят в БД суперпользователем postgres. Для демо/малого стенда приемлемо; харднинг отдельными ролями — в бэклоге.
-- SMTP выключен: письма не отправляются (подтверждения email и сброс пароля не работают — авто-подтверждение включено). Заводить пользователей через signup или сид.
+- SMTP выключен: письма не отправляются (подтверждения email и сброс пароля не работают — авто-подтверждение включено). Заводить пользователей через admin API (см. «Заведение пользователей») или сид.
 
 ## Диагностика
 

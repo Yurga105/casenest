@@ -22,11 +22,12 @@ site_url = "http://localhost:8080"
 additional_redirect_urls = ["http://localhost:8080"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
-enable_signup = true
+# Саморегистрация закрыта: аккаунты заводит админ (admin API / provision_user.ps1)
+enable_signup = false
 enable_confirmations = false
 
 [auth.email]
-enable_signup = true
+enable_signup = false
 double_confirm_changes = false
 enable_confirmations = false
 

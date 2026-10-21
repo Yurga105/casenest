@@ -57,7 +57,3 @@ audit_log (денормализованный client_id, без FK — пере�
 
 - `pgcrypto` (генерация uuid, bcrypt для seed-пользователей)
 - `pg_trgm` (поиск)
-
-## Локальная проверка без Docker
-
-`supabase/tests/auth_stub.sql` эмулирует auth-слой Supabase (роли `anon`/`authenticated`/`service_role`, `auth.users`, `auth.uid()`) на «чистом» Postgres — для прогонки миграций и RLS-смоук-тестов (`supabase/tests/rls_smoke_test_*.sql`) без полного стека. В проде не используется.

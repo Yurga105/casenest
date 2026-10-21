@@ -60,7 +60,7 @@ DB_PORT=54322
 
 # --- Режим ---
 APPLY_SEED=true          # демо-данные; для чистого прода заказчика = false
-DISABLE_SIGNUP=false     # после заведения пользователей можно true
+DISABLE_SIGNUP=true      # саморегистрация закрыта; пользователей заводит админ (README)
 
 # Каталог собранного фронтенда: в репо frontend/build/web, в бандле — ../frontend
 FRONTEND_DIR=../frontend/build/web

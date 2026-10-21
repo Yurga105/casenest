@@ -51,7 +51,8 @@ services:
       # audience JWT: без него GoTrue ищет юзеров с aud='' и сид-аккаунты не логинятся
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
-      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-false}
+      # Саморегистрация закрыта: аккаунты заводит админ — README, «Заведение пользователей»
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-true}
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM_EMAILS: "true"
       GOTRUE_LOG_LEVEL: info

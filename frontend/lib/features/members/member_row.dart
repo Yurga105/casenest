@@ -61,7 +61,7 @@ Future<void> removeMember(String clientId, String userId) async {
       .eq('user_id', userId);
 }
 
-/// Диалог добавления участника: выбор из уже зарегистрированных
+/// Диалог добавления участника: выбор из уже существующих
 /// пользователей (profiles) + роль. Возвращает true, если добавлен.
 Future<bool> showAddMemberDialog(BuildContext context, String clientId) async {
   final db = Supabase.instance.client;
@@ -76,9 +76,8 @@ Future<bool> showAddMemberDialog(BuildContext context, String clientId) async {
     if (!context.mounted) return false;
     if (candidates.isEmpty) {
       showSnack(context,
-          'Все зарегистрированные пользователи уже участники клиента. '
-          'Приглашения по email вне MVP: новый пользователь должен '
-          'сначала зарегистрироваться сам (sign up).');
+          'Все пользователи стенда уже участники клиента. Аккаунты заводит '
+          'администратор стенда (см. deploy/README.md — «Заведение пользователей»).');
       return false;
     }
     var role = MemberRole.viewer;
