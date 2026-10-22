@@ -60,6 +60,20 @@ audit_log (денормализованный client_id, без FK — пере�
 - `audit_log`: select — участникам клиента; вставка/правка отозваны у `anon`/`authenticated`, пишет только триггер от лица владельца функции.
 - Таблицы W1 (прогоны): RLS включён с миграции `20260101000030` (deny-all); политики по матрице ADR-0006 (D6) — миграция `20260101000031` (W1-2): чтение — участникам клиента; создание планов/прогонов/конфигураций — tester/manager; вехи, закрытие прогона, назначение исполнителей — manager (создатель ад-хока может закрыть свой прогон); фиксация результатов — tester (`executed_by = auth.uid()`); после `status = done` история неизменяема (D1 — хелперы `run_is_open`/`run_item_is_open`); поколоночно — грантами: `test_runs` update только `status`, `run_items` — только `assignee_id`/`estimated_min`.
 
+## RPC прогонов (W1-3, миграция `20260101000032`)
+
+Пишущие RPC — `security definer` + `set search_path = public`; execute отозван у `public`/`anon`, выдан `authenticated` (проверки роли и клиента — внутри функций):
+
+- `create_test_run(p_project_id, p_plan_id?, p_artifact_ids?, p_config_id?, p_title?) → run_id` — создаёт прогон (`running`) и в одной транзакции материализует `run_items`: ад-хок-выборка (в порядке отметки) ∪ план (`run_plan_includes` ∪ `run_plan_filters`). Проверяет роль (tester/manager) и принадлежность плана/конфигурации/артефактов проекту; пустая выборка → exception «Фильтр не вернул кейсов» (US-03). `steps_snapshot` — единый формат (микрорешение 4): `[{kind:'step', position, action, expected_result}]` / `[{kind:'check', position, content}]`.
+- `bulk_set_results(p_run_id, p_item_ids[], p_status, p_comment?, p_actual_min?) → affected` — tester (D6); атомарно: чужой/несуществующий элемент откатывает всю пачку (US-06); `executed_at = clock_timestamp()` (now() в одной транзакции дал бы равные метки истории); аудит — **одна** запись с `affected_rows` (микрорешение 2).
+- `bulk_reassign(p_run_id, p_item_ids[], p_assignee_id?) → affected` — manager (D6); исполнитель — только tester/manager клиента, `null` снимает назначение; уже назначенные не трогаются (честный `affected`); аудит — штатным триггером `run_items`.
+- `resolve_run_filters(project, jsonb)` — переиспользуемое ядро JSONB-фильтров (D5, переиспользуется в W3 — импорт CI): ключи `tag_ids`/`tag_names`/`priority`/`status`/`module_ids` (включая поддерево)/`updated_within_days`; AND внутри одного фильтра, UNION между строками `run_plan_filters` и с `run_plan_includes`; неизвестный ключ и мусорные значения → exception; теги/модули ограничены клиентом проекта.
+- `preview_run_selection(project, filter?, artifact_ids?)` — dry-run выборки для предпросмотра планов (W1-5); security invoker — под RLS вызывающего, чужие сущности не видны.
+- `plan_artifact_status(plan, artifact)` — сводный worst-of актуальных результатов всех прогонов плана: fail > blocked > skip > pass, `null` — результатов нет (US-02, D2); security invoker.
+
+Триггер `artifacts_block_delete_in_active_run` (before delete on `artifacts`): удаление кейса в прогоне со статусом ≠ done → exception «Кейс участвует в активном прогоне» (US-04); после done — удаление разрешено, `run_items.artifact_id → null` (set null), снапшоты и история сохраняются.
+
+
 ## Аудит
 
 Триггер `audit_row_change` (security definer) на таблицах: clients, projects, modules, artifacts, steps, checklist_items, tags, artifact_tags, client_members; W1 (миграция `20260101000030`): configurations, milestones, run_plans, run_plan_includes, run_plan_filters, test_runs, run_items. **`run_results` — намеренно без аудит-триггера:** фиксации высокочастотны, их пишет RPC одной записью на операцию с `affected_rows` (W1-3, микрорешение 2 из `docs/w1-plan.md`).
