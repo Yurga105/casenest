@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets.dart';
 import '../tree/tree_controller.dart';
@@ -7,6 +8,7 @@ import 'models_runs.dart';
 import 'plan_filter_dialog.dart';
 import 'plan_filter_text.dart';
 import 'plan_include_dialog.dart';
+import 'run_launch_dialog.dart';
 import 'runs_repository.dart';
 
 /// Редактор плана (W1-5, US-02/03): параметры (статус, веха), статичная
@@ -37,6 +39,13 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
   @override
   Widget build(BuildContext context) {
     final detail = ref.watch(planDetailProvider(widget.planId));
+    // Пустая выборка = RPC отклонит создание («Фильтр не вернул кейсов») —
+    // кнопка запуска активна только при непустом предпросмотре.
+    final preview = ref.watch(
+      planPreviewProvider((projectId: widget.projectId, planId: widget.planId)),
+    );
+    final previewLoaded =
+        preview.hasValue && (preview.valueOrNull ?? const []).isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: detail.maybeWhen(
@@ -44,6 +53,17 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
           orElse: () => const Text('План'),
         ),
         actions: [
+          if (_canEdit)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.play_arrow, size: 20),
+                label: const Text('Запустить прогон'),
+                onPressed: (detail.hasValue && previewLoaded)
+                    ? () => _launchRun(detail.value!.plan)
+                    : null,
+              ),
+            ),
           detail.maybeWhen(
             data: (d) => IconButton(
               tooltip: 'Переименовать план',
@@ -64,6 +84,35 @@ class _PlanEditorPageState extends ConsumerState<PlanEditorPage> {
 
   bool get _canEdit =>
       ref.watch(currentMembershipProvider)!.role.canManageRuns;
+
+  /// Прогон из плана (US-02): диалог (конфигурация/название) → RPC
+  /// create_test_run (снапшоты материализуются атомарно, W1-3) → экран
+  /// прогона.
+  Future<void> _launchRun(RunPlan plan) async {
+    final clientId = ref.read(currentMembershipProvider)!.clientId;
+    final configs = ref.read(configurationsProvider(clientId)).valueOrNull ??
+        const <Configuration>[];
+    final choice = await showRunLaunchDialog(
+      context,
+      configs: configs,
+      planTitle: plan.title,
+    );
+    if (choice == null) return;
+    try {
+      final runId = await createTestRun(
+        projectId: widget.projectId,
+        planId: widget.planId,
+        configId: choice.configId,
+        title: choice.title.isEmpty ? null : choice.title,
+      );
+      ref.invalidate(runsProvider(widget.projectId));
+      if (mounted) context.go('/runs/$runId');
+    } catch (e) {
+      if (mounted) {
+        showSnack(context, 'Не удалось запустить прогон: $e', error: true);
+      }
+    }
+  }
 
   Future<void> _rename(RunPlan plan) async {
     final title = await promptDialog(

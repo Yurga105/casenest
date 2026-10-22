@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../features/artifacts/models.dart';
-import '../features/runs/models_runs.dart' show RunPlanStatus;
+import '../features/runs/models_runs.dart'
+    show ResultStatus, RunPlanStatus, RunStatus;
 
 // ---------------------------------------------------------------------------
 // Права ролей (матрица — см. docs/roles.md)
@@ -67,6 +68,39 @@ extension RunPlanStatusX on RunPlanStatus {
         RunPlanStatus.draft => Icons.edit_note_outlined,
         RunPlanStatus.active => Icons.play_circle_outline,
         RunPlanStatus.archived => Icons.archive_outlined,
+      };
+}
+
+extension RunStatusX on RunStatus {
+  /// Иконка статуса прогона в списках/на экране прогона (W1-6).
+  IconData get icon => switch (this) {
+        RunStatus.draft => Icons.edit_note_outlined,
+        RunStatus.running => Icons.play_circle_outline,
+        RunStatus.done => Icons.task_alt,
+      };
+
+  Color get color => switch (this) {
+        RunStatus.draft => const Color(0xFF9333EA),
+        RunStatus.running => const Color(0xFF2563EB),
+        RunStatus.done => const Color(0xFF16A34A),
+      };
+}
+
+/// Статус результата/сводный worst-of — цвет как у приоритетов артефактов:
+/// единая палитра зелёный/красный/янтарный/серый (W1-6, бейджи прогона).
+extension ResultStatusX on ResultStatus {
+  Color get color => switch (this) {
+        ResultStatus.pass => const Color(0xFF16A34A),
+        ResultStatus.fail => const Color(0xFFDC2626),
+        ResultStatus.blocked => const Color(0xFFD97706),
+        ResultStatus.skip => const Color(0xFF64748B),
+      };
+
+  IconData get icon => switch (this) {
+        ResultStatus.pass => Icons.check_circle_outline,
+        ResultStatus.fail => Icons.cancel_outlined,
+        ResultStatus.blocked => Icons.block_outlined,
+        ResultStatus.skip => Icons.skip_next_outlined,
       };
 }
 

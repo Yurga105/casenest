@@ -13,6 +13,7 @@ import '../import_export/import_page.dart';
 import '../members/members_page.dart';
 import '../runs/plan_editor_page.dart';
 import '../runs/plans_page.dart';
+import '../runs/run_detail_page.dart';
 import 'login_page.dart';
 
 enum AuthStatus { loading, authenticated, unauthenticated }
@@ -198,6 +199,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => PlanEditorPage(
               projectId: state.pathParameters['projectId']!,
               planId: state.pathParameters['planId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/runs/:runId',
+            builder: (context, state) => RunDetailPage(
+              runId: state.pathParameters['runId']!,
             ),
           ),
         ],

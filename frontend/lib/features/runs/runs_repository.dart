@@ -192,6 +192,18 @@ Future<void> deletePlanFilter(String filterRowId) =>
 // Прогоны: списки и экран прогона
 // ---------------------------------------------------------------------------
 
+/// project_id модуля — ад-хок запуск из списка артефактов (US-01):
+/// `create_test_run` привязывает прогон к проекту, а страница списка знает
+/// только moduleId (маршрут /m/:moduleId).
+Future<String> fetchModuleProjectId(String moduleId) async {
+  final row = await _db
+      .from('modules')
+      .select('project_id')
+      .eq('id', moduleId)
+      .single();
+  return row['project_id'] as String;
+}
+
 Future<List<TestRun>> fetchRuns(String projectId) async {
   final rows = await _db
       .from('test_runs')
@@ -276,10 +288,18 @@ Future<RunDetail> fetchRunDetail(String runId) async {
   );
 }
 
-/// Закрытие прогона (status → done) — manager или создатель ад-хока;
-/// право проверяет RLS, после done история неизменяема (D1).
-Future<void> closeRun(String runId) =>
-    _db.from('test_runs').update({'status': 'done'}).eq('id', runId);
+/// Закрытие прогона (US-01/02): однократный переход running → done; права
+/// (manager / создатель ад-хока) и неизменяемость после done проверяет RLS
+/// `test_runs_update_close` (00031). Возвращает false, если строка не
+/// обновилась — прогон уже закрыт кем-то другим или чужой.
+Future<bool> closeTestRun(String runId) async {
+  final rows = await _db
+      .from('test_runs')
+      .update({'status': 'done'})
+      .eq('id', runId)
+      .select('id');
+  return rows.isNotEmpty;
+}
 
 // ---------------------------------------------------------------------------
 // Участники клиента — имена исполнителей, списки для назначения (US-08)

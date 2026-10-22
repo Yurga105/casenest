@@ -37,6 +37,7 @@ class _PlansPageState extends ConsumerState<PlansPage> {
     }
 
     final plans = ref.watch(runPlansProvider(widget.projectId));
+    final runs = ref.watch(runsProvider(widget.projectId));
     final milestones = ref.watch(milestonesProvider(widget.projectId));
     final milestoneTitle = {
       for (final m in milestones.valueOrNull ?? const <Milestone>[])
@@ -83,6 +84,42 @@ class _PlansPageState extends ConsumerState<PlansPage> {
                             ),
                             onTap: () => context.go(
                                 '/plans/${widget.projectId}/plan/${plan.id}'),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+          _sectionHeader(context, 'Прогоны'),
+          runs.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Text('Ошибка: $e'),
+            data: (list) => list.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                        'Прогонов нет. Запустите ад-хок из списка кейсов модуля '
+                        'или прогон из плана (кнопка «Запустить прогон»).'),
+                  )
+                : Card(
+                    clipBehavior: Clip.antiAlias,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    child: Column(
+                      children: [
+                        for (final run in list)
+                          ListTile(
+                            leading: Icon(run.status.icon,
+                                color: run.status.color),
+                            title: Text(run.title),
+                            subtitle: Text([
+                              run.planTitle ?? 'ад-хок',
+                              'конфигурация: ${run.configName ?? '—'}',
+                              fmtDate(run.createdAt),
+                            ].join(' · ')),
+                            trailing: Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(run.status.label),
+                            ),
+                            onTap: () => context.go('/runs/${run.id}'),
                           ),
                       ],
                     ),

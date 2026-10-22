@@ -88,6 +88,19 @@ enum ResultStatus {
   static ResultStatus fromDb(String v) => ResultStatus.values.byName(v);
 }
 
+/// Кто может закрыть прогон (`status → done`) — ADR-0006 D6: manager — любой
+/// прогон клиента; tester — только созданный им **ад-хок** прогон (иначе
+/// «прогон для себя» вечно висит running); admin/viewer — никогда.
+/// UI лишь прячет кнопку; финальную проверку делает RLS
+/// `test_runs_update_close` (миграция 00031).
+bool canCloseRun({
+  required MemberRole role,
+  required bool isAdHoc,
+  required bool isCreator,
+}) =>
+    role == MemberRole.manager ||
+    (role == MemberRole.tester && isAdHoc && isCreator);
+
 enum PlanIncludeType {
   module,
   artifact,
