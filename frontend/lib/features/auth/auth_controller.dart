@@ -14,6 +14,7 @@ import '../members/members_page.dart';
 import '../runs/plan_editor_page.dart';
 import '../runs/plans_page.dart';
 import '../runs/run_detail_page.dart';
+import '../runs/test_player_page.dart';
 import 'login_page.dart';
 
 enum AuthStatus { loading, authenticated, unauthenticated }
@@ -205,6 +206,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/runs/:runId',
             builder: (context, state) => RunDetailPage(
               runId: state.pathParameters['runId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/runs/:runId/player',
+            builder: (context, state) => TestPlayerPage(
+              runId: state.pathParameters['runId']!,
+              // ?item= — старт с конкретного элемента (тап по строке
+              // таблицы прогона); иначе Player сам resume'ится.
+              startItemId: state.uri.queryParameters['item'],
             ),
           ),
         ],

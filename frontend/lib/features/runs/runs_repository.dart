@@ -301,10 +301,32 @@ Future<bool> closeTestRun(String runId) async {
   return rows.isNotEmpty;
 }
 
+/// Фиксация результата в Test Player (US-05): новая строка `run_results` —
+/// перезапись до done это повторы (D1). Права проверяет RLS
+/// `run_results_insert_tester` (00031): tester, открытый прогон,
+/// `executed_by = auth.uid()` (колонка без default — передаём явно).
+Future<RunResult> saveRunResult({
+  required String clientId,
+  required String runItemId,
+  required ResultStatus status,
+  int? actualMin,
+  String? comment,
+}) async {
+  final row = await _db.from('run_results').insert({
+    'client_id': clientId,
+    'run_item_id': runItemId,
+    'status': status.name,
+    if (actualMin != null && actualMin > 0) 'actual_min': actualMin,
+    if (comment != null && comment.trim().isNotEmpty)
+      'comment': comment.trim(),
+    'executed_by': _db.auth.currentUser?.id,
+  }).select().single();
+  return RunResult.fromJson(row);
+}
+
 // ---------------------------------------------------------------------------
 // Участники клиента — имена исполнителей, списки для назначения (US-08)
 // ---------------------------------------------------------------------------
-
 Future<List<MemberProfile>> fetchClientMembers(String clientId) async {
   final rows = await _db
       .from('client_members')

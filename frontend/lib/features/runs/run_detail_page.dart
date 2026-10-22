@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets.dart';
@@ -46,6 +47,16 @@ class _RunDetailPageState extends ConsumerState<RunDetailPage> {
       appBar: AppBar(
         title: Text(run.title),
         actions: [
+          // Открыть Test Player (US-05): resume с первого незавершённого.
+          if (run.status.isOpen)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.play_arrow, size: 18),
+                label: const Text('Пройти'),
+                onPressed: () => context.go('/runs/${run.id}/player'),
+              ),
+            ),
           if (canClose)
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -151,6 +162,14 @@ class _RunDetailPageState extends ConsumerState<RunDetailPage> {
             rows: [
               for (final item in detail.items)
                 DataRow(
+                  // Клик по строке — Player с этого элемента (просмотр
+                  // снапшота доступен и на закрытом прогоне).
+                  onSelectChanged: (selected) {
+                    if (selected == true) {
+                      context.go(
+                          '/runs/${detail.run.id}/player?item=${item.id}');
+                    }
+                  },
                   cells: [
                     DataCell(Row(
                       children: [
