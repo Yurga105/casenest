@@ -157,6 +157,18 @@ begin
     'c0000000-0000-0000-0000-000000000001', null, array[v_a1, v_a2]);
   perform pg_temp.assert_expect(n = 2, 'preview ad-hok spiska: A1 i A2');
 
+  -- предпросмотр целого плана (p_plan, миграция 00033): то же ядро
+  -- plan_selection, что материализует create_test_run
+  select count(*) into n from public.preview_run_selection(
+    'c0000000-0000-0000-0000-000000000001', null, null, v_plan);
+  perform pg_temp.assert_expect(n = 3, 'preview plana: tot zhe nabor (A1, A2, A3)');
+
+  select count(*) into n from public.preview_run_selection(
+    'c0000000-0000-0000-0000-000000000001',
+    '{"tag_names":["RLS4 тег 2"],"priority":"high"}'::jsonb, array[v_a1],
+    v_plan);
+  perform pg_temp.assert_expect(n = 3, 'preview: plan ob edinyaetsya s filtrom i ad-hok');
+
   -- валидация фильтров (US-03 + защита от опечаток UI)
   insert into public.run_plans (project_id, title, created_by)
   values ('c0000000-0000-0000-0000-000000000001', 'RLS4 План пустой',
@@ -164,6 +176,11 @@ begin
   returning id into v_plan_bad;
   insert into public.run_plan_filters (plan_id, filter)
   values (v_plan_bad, '{"tag_names":["RLS4 тег 2"],"priority":"critical"}'::jsonb);
+
+  -- предпросмотр пустого плана — 0 элементов (создание прогона отклонит)
+  select count(*) into n from public.preview_run_selection(
+    'c0000000-0000-0000-0000-000000000001', null, null, v_plan_bad);
+  perform pg_temp.assert_expect(n = 0, 'preview pustogo plana: 0 elementov');
 
   begin
     perform public.create_test_run('c0000000-0000-0000-0000-000000000001',

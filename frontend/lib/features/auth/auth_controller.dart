@@ -11,6 +11,8 @@ import '../artifacts/models.dart';
 import '../home/home_shell.dart';
 import '../import_export/import_page.dart';
 import '../members/members_page.dart';
+import '../runs/plan_editor_page.dart';
+import '../runs/plans_page.dart';
 import 'login_page.dart';
 
 enum AuthStatus { loading, authenticated, unauthenticated }
@@ -184,6 +186,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/members',
             builder: (context, state) => const MembersPage(),
+          ),
+          GoRoute(
+            path: '/plans/:projectId',
+            builder: (context, state) => PlansPage(
+              projectId: state.pathParameters['projectId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/plans/:projectId/plan/:planId',
+            builder: (context, state) => PlanEditorPage(
+              projectId: state.pathParameters['projectId']!,
+              planId: state.pathParameters['planId']!,
+            ),
           ),
         ],
       ),

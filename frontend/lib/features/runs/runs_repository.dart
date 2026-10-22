@@ -353,6 +353,50 @@ Future<int> bulkReassign({
   return (affected as num?)?.toInt() ?? 0;
 }
 
+/// Лёгкая карточка артефакта проекта: диалог выбора кейсов в статичную
+/// выборку плана и подписи include'ов в редакторе (W1-5).
+class ProjectArtifact {
+  const ProjectArtifact({
+    required this.id,
+    required this.moduleId,
+    required this.type,
+    required this.title,
+  });
+
+  final String id;
+  final String moduleId;
+
+  /// 'test_case' | 'checklist'.
+  final String type;
+  final String title;
+
+  bool get isChecklist => type == 'checklist';
+}
+
+/// Все артефакты проекта (по модулям проекта; RLS отсекает чужое).
+Future<List<ProjectArtifact>> fetchProjectArtifacts(String projectId) async {
+  final moduleRows = await _db
+      .from('modules')
+      .select('id')
+      .eq('project_id', projectId);
+  final moduleIds = [for (final r in moduleRows) r['id'] as String];
+  if (moduleIds.isEmpty) return const [];
+  final rows = await _db
+      .from('artifacts')
+      .select('id, module_id, type, title')
+      .inFilter('module_id', moduleIds)
+      .order('title');
+  return [
+    for (final r in rows)
+      ProjectArtifact(
+        id: r['id'] as String,
+        moduleId: r['module_id'] as String,
+        type: r['type'] as String,
+        title: r['title'] as String,
+      ),
+  ];
+}
+
 /// Строка предпросмотра `preview_run_selection` (W1-5: конструктор планов).
 class PreviewEntry {
   const PreviewEntry({
@@ -368,17 +412,20 @@ class PreviewEntry {
   bool get isChecklist => type == 'checklist';
 }
 
-/// Dry-run выборки: ад-хок-список и/или фильтр (под RLS вызывающего —
-/// чужие сущности не видны, приватность на стороне БД).
+/// Dry-run выборки: ад-хок-список и/или фильтр и/или план целиком (`p_plan` —
+/// includes ∪ фильтры через общее ядро `plan_selection`, миграция 00033 —
+/// предпросмотр совпадает с материализацией прогона). Под RLS вызывающего.
 Future<List<PreviewEntry>> previewRunSelection({
   required String projectId,
   PlanFilter? filter,
   List<String>? artifactIds,
+  String? planId,
 }) async {
   final rows = await _db.rpc('preview_run_selection', params: {
     'p_project': projectId,
     if (filter != null && !filter.isEmpty) 'p_filter': filter.toJson(),
     if (artifactIds != null) 'p_artifact_ids': artifactIds,
+    if (planId != null) 'p_plan': planId,
   }) as List;
   return [
     for (final r in rows)
@@ -436,6 +483,26 @@ final runsProvider = FutureProvider.autoDispose.family<List<TestRun>, String>(
 final runDetailProvider =
     FutureProvider.autoDispose.family<RunDetail, String>(
   (ref, runId) => fetchRunDetail(runId),
+);
+
+final projectArtifactsProvider = FutureProvider.autoDispose
+    .family<List<ProjectArtifact>, String>(
+  (ref, projectId) => fetchProjectArtifacts(projectId),
+);
+
+/// Тик обновления предпросмотра плана: редактор инкрементирует после каждой
+/// правки (includes/фильтры) — провайдер ниже перечитывает выборку.
+final planPreviewTickProvider =
+    StateProvider.autoDispose.family<int, String>((ref, _) => 0);
+
+/// Предпросмотр выборки плана (preview_run_selection с `p_plan`): то же
+/// ядро `plan_selection`, что материализует `create_test_run`.
+final planPreviewProvider = FutureProvider.autoDispose
+    .family<List<PreviewEntry>, ({String projectId, String planId})>(
+  (ref, args) {
+    ref.watch(planPreviewTickProvider(args.planId));
+    return previewRunSelection(projectId: args.projectId, planId: args.planId);
+  },
 );
 
 

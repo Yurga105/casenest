@@ -64,6 +64,43 @@ begin
   select count(*) into n from public.run_plan_filters where plan_id = v_plan;
   perform pg_temp.assert_expect(n = 1, 'manager mozhet dobavit filtr v plan');
 
+  -- W1-5 (миграция 00033): редактор планов — title/статус/веха
+  update public.run_plans
+     set title = 'RLS3 План Р2', status = 'draft', milestone_id = null
+   where id = v_plan;
+  select count(*) into n from public.run_plans
+   where id = v_plan and title = 'RLS3 План Р2'
+     and status = 'draft' and milestone_id is null;
+  perform pg_temp.assert_expect(n = 1, 'manager pravit plan (title, status, vezha)');
+
+  update public.run_plans
+     set title = 'RLS3 План Р', status = 'active', milestone_id = v_ms
+   where id = v_plan;
+  select count(*) into n from public.run_plans
+   where id = v_plan and title = 'RLS3 План Р'
+     and status = 'active' and milestone_id = v_ms;
+  perform pg_temp.assert_expect(n = 1, 'plan vozvrashchen k iskhodnym znacheniyam');
+
+  begin
+    update public.run_plans set client_id = null where id = v_plan;
+    perform pg_temp.assert_expect(false, 'client_id plana zashchischen grantom');
+  exception when insufficient_privilege then
+    perform pg_temp.assert_expect(true, 'client_id plana zashchischen grantom');
+  end;
+
+  -- редактор выборки: замена целиком (delete + insert, W1-5)
+  delete from public.run_plan_includes where plan_id = v_plan;
+  delete from public.run_plan_filters where plan_id = v_plan;
+  select count(*) into n from public.run_plan_includes where plan_id = v_plan;
+  perform pg_temp.assert_expect(n = 0, 'manager ochischaet vyborku i filtry plana');
+
+  insert into public.run_plan_includes (plan_id, include_type, include_id)
+  values (v_plan, 'artifact', 'f0000000-0000-0000-0000-000000000001');
+  insert into public.run_plan_filters (plan_id, filter)
+  values (v_plan, '{"priority":"critical"}');
+  select count(*) into n from public.run_plan_filters where plan_id = v_plan;
+  perform pg_temp.assert_expect(n = 1, 'vyborka plana vosstanovlena');
+
   insert into public.test_runs (project_id, plan_id, title, created_by)
   values ('c0000000-0000-0000-0000-000000000001', v_plan,
           'RLS3 Прогон Р (из плана)', 'a1000000-0000-0000-0000-000000000002');
@@ -230,6 +267,15 @@ begin
    where id = 'e1000000-0000-0000-0000-000000000001';
   perform pg_temp.assert_expect(n = 1, 'tester mozhet sozdat plan v svoyem kliente');
 
+  -- W1-5: tester — соавтор планов (D6), правит в своём клиенте
+  update public.run_plans
+     set title = 'RLS3 План Л2', status = 'draft'
+   where id = 'e1000000-0000-0000-0000-000000000001';
+  select count(*) into n from public.run_plans
+   where id = 'e1000000-0000-0000-0000-000000000001'
+     and title = 'RLS3 План Л2' and status = 'draft';
+  perform pg_temp.assert_expect(n = 1, 'tester pravit plan v svoyem kliente');
+
   insert into public.configurations (id, client_id, name)
   values ('e1000000-0000-0000-0000-000000000002',
           'b0000000-0000-0000-0000-000000000002', 'RLS3 Конфиг Л');
@@ -312,6 +358,11 @@ begin
     perform pg_temp.assert_expect(true, 'admin NE mozhet sozdat plan');
   end;
 
+  -- W1-5: admin — только чтение планов (D6: прогоны — не его контур)
+  update public.run_plans set status = 'archived' where title like 'RLS3%';
+  select count(*) into n from public.run_plans where status = 'archived';
+  perform pg_temp.assert_expect(n = 0, 'admin NE pravit plany');
+
   begin
     insert into public.test_runs (project_id, title, created_by)
     values ('c0000000-0000-0000-0000-000000000001', 'RLS3 Прогон хак админ',
@@ -373,6 +424,19 @@ begin
   exception when insufficient_privilege then
     perform pg_temp.assert_expect(true, 'viewer NE mozhet sozdat plan');
   end;
+
+  -- W1-5: viewer — только чтение планов
+  update public.run_plans set status = 'archived' where title like 'RLS3%';
+  select count(*) into n from public.run_plans where status = 'archived';
+  perform pg_temp.assert_expect(n = 0, 'viewer NE pravit plany');
+
+  delete from public.run_plan_filters
+   where plan_id in (select id from public.run_plans where title like 'RLS3%');
+  select count(*) into n
+   from public.run_plan_filters pf
+   join public.run_plans p on p.id = pf.plan_id
+   where p.title like 'RLS3%';
+  perform pg_temp.assert_expect(n = 1, 'viewer NE udalyaet filtry plana');
 
   update public.run_items set estimated_min = 1
    where title_snapshot = 'RLS3 item B1';

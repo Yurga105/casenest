@@ -10,9 +10,9 @@
 
 | Уровень | Что покрывает | Инструменты | Когда |
 |---|---|---|---|
-| **SQL-смоуки** (самый ценный слой) | RLS-политики, триггеры аудита, констрейнты, RPC прогонов (материализация фильтров, bulk-атомарность, worst-of, блок удаления кейса) | `supabase/tests/rls_smoke_test_*.sql` (1–2: MVP; 3: RLS таблиц прогонов; 4: RPC прогонов) через `scripts/run_rls_tests.js` (node-pg вместо psql) против реального стека `:54322` | на каждую миграцию |
+| **SQL-смоуки** (самый ценный слой) | RLS-политики, триггеры аудита, констрейнты, RPC прогонов (материализация фильтров, bulk-атомарность, worst-of, блок удаления кейса, preview плана = материализации) | `supabase/tests/rls_smoke_test_*.sql` (1–2: MVP; 3: RLS таблиц прогонов + правка планов 00033; 4: RPC прогонов + preview `p_plan`) через `scripts/run_rls_tests.js` (node-pg вместо psql) против реального стека `:54322` | на каждую миграцию |
 | **API-интеграционные** | PostgREST-эндпоинты: CRUD артефактов/прогонов, авторизация по JWT всех 4 ролей | `run-sql.js`/curl + JWT demo-пользователей | на каждую миграцию |
-| **Widget/unit (Dart)** | Валидация форм, снапшот-рендер шагов, round-trip моделей прогонов (`models_runs_test.dart`: fromJson ↔ toJson, PlanFilter ↔ JSONB формата RPC, worst-of), состояние Player | `flutter test` | на каждую фичу UI |
+| **Widget/unit (Dart)** | Валидация форм, снапшот-рендер шагов, round-trip моделей прогонов (`models_runs_test.dart`: fromJson ↔ toJson, PlanFilter ↔ JSONB формата RPC, worst-of), подписи планов для UI (`plan_filter_text_test.dart`: describePlanFilter/describePlanInclude — имена по словарям, деградация неизвестного id), состояние Player | `flutter test` | на каждую фичу UI |
 | **E2E ручной (чеклист)** | Сквозные сценарии, UX-ощущение | `docs/e2e-checklist.md` (расширяется на прогоны) | перед коммитом волны |
 
 ## 3. Критические негативные сценарии (обязательны к проверке в W1)
@@ -40,6 +40,7 @@
 ## 5. Окружения и данные
 
 - **Локальный стек** (`npx supabase start`): миграции + seeds автоматически; demo-пользователи `admin@/manager@/tester@/viewer@casenest.local` (пароль в seed-файле, не в git-секретах — это публичные демо-данные).
+- **Находка W1-5 (окружение):** `npx supabase db reset` падает на старой миграции `00009` — свежие initdb-образы CLI выдают роли `postgres` флаг `bypassrls`, но не `superuser`, и `alter role service_role bypassrls` отклоняется («service_role is a reserved role», SQLSTATE 42501). Сам эффект миграции уже воспроизведён инициализацией (`service_role.rolbypassrls = true`). Рабочий маршрут на стенде: применять миграции инкрементально `node scripts/run-sql.js <files>` (кроме 00009 — её эффект уже есть) + seeds, затем `node scripts/run_rls_tests.js`. Чистый цикл через CLI требует решения (даунгрейд образов/патч 00009 под резерв-роль) — учесть в W1-13 перед сидом и релизом.
 - **Правило:** API-тесты гоняются против реального стека `:54322`; zonky-заглушка `:5433` и её скрипты (`setup-db-local.ps1`, `auth_stub.sql` и пр.) удалены (v0.4.0) — SQL гоняется только против docker-стека.
 - Саморегистрации нет (эндпоинт `/auth/v1/signup` закрыт, `DISABLE_SIGNUP=true`): аккаунты заводит админ через `scripts/provision_user.ps1` или сид.
 

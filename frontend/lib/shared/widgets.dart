@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../features/artifacts/models.dart';
+import '../features/runs/models_runs.dart' show RunPlanStatus;
 
 // ---------------------------------------------------------------------------
 // Права ролей (матрица — см. docs/roles.md)
@@ -29,6 +30,11 @@ extension RoleX on MemberRole {
   /// Назначение/снятие тегов на артефакте — часть авторинга (tester).
   bool get canTagArtifacts => this == MemberRole.tester;
 
+  /// Планы и конфигурации прогонов: создание/правка (ADR-0006 D6 —
+  /// tester и manager; admin/viewer — только чтение, RLS — миграция 00033).
+  bool get canManageRuns =>
+      this == MemberRole.tester || this == MemberRole.manager;
+
   /// Управление участниками клиента.
   bool get canManageMembers => this == MemberRole.admin;
 }
@@ -52,6 +58,15 @@ extension ArtifactStatusX on ArtifactStatus {
         ArtifactStatus.draft => const Color(0xFF9333EA),
         ArtifactStatus.active => const Color(0xFF16A34A),
         ArtifactStatus.deprecated => const Color(0xFF94A3B8),
+      };
+}
+
+extension RunPlanStatusX on RunPlanStatus {
+  /// Иконка статуса плана в списке планов (W1-5).
+  IconData get icon => switch (this) {
+        RunPlanStatus.draft => Icons.edit_note_outlined,
+        RunPlanStatus.active => Icons.play_circle_outline,
+        RunPlanStatus.archived => Icons.archive_outlined,
       };
 }
 

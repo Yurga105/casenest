@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/design_tokens.dart';
 import '../../../shared/widgets.dart';
 import 'module_tile.dart';
@@ -35,6 +36,16 @@ class ProjectTile extends ConsumerWidget {
           chevron: true,
           expanded: expanded,
           emphasized: true,
+          // Прогоны проекта (W1-5): вход в планы и конфигурации. Кнопка
+          // постоянная (тач-фолбэк), как контекстное меню модулей.
+          trailing: IconButton(
+            tooltip: 'Прогоны проекта',
+            visualDensity: VisualDensity.compact,
+            iconSize: 16,
+            color: AppPalette.of(context).onSurfaceMuted,
+            icon: const Icon(Icons.play_circle_outline),
+            onPressed: () => context.go('/plans/${project.id}'),
+          ),
           onQuickAdd: membership.role.canManageStructure
               ? () => _createModule(context, ref)
               : null,
