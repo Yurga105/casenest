@@ -1,4 +1,5 @@
-import 'package:casenest/features/artifacts/models.dart' show MemberRole;
+import 'package:casenest/features/artifacts/models.dart'
+    show MemberRole, Profile;
 import 'package:casenest/features/runs/models_runs.dart';
 import 'package:casenest/features/runs/runs_repository.dart' show RunDetail;
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// W1-6: права закрытия прогона (ADR-0006 D6 — зеркалит RLS
 /// `test_runs_update_close`, миграция 00031) и агрегаты экрана прогона
 /// (прогресс X/Y, worst-of, «перепроверено ×N»).
+/// W1-8: bulk-гейты US-06 (зеркалят RPC `bulk_set_results`/`bulk_reassign`,
+/// миграция 00032) и кандидаты массового назначения.
 
 void main() {
   group('canCloseRun — кто может завершить прогон (D6)', () {
@@ -47,6 +50,50 @@ void main() {
           reason: '$role',
         );
       }
+    });
+  });
+
+  group('Bulk-гейты US-06 — зеркалят RPC (миграция 00032, D6)', () {
+    test('массовые статусы — tester открытого прогона', () {
+      expect(canBulkSetResults(MemberRole.tester, runOpen: true), isTrue);
+      expect(canBulkSetResults(MemberRole.tester, runOpen: false), isFalse,
+          reason: 'закрытый прогон неизменяем (D1/D6)');
+    });
+
+    test('массовые статусы недоступны manager/admin/viewer', () {
+      for (final role
+          in [MemberRole.manager, MemberRole.admin, MemberRole.viewer]) {
+        expect(canBulkSetResults(role, runOpen: true), isFalse,
+            reason: '$role');
+      }
+    });
+
+    test('массовое назначение — manager открытого прогона', () {
+      expect(canBulkReassign(MemberRole.manager, runOpen: true), isTrue);
+      expect(canBulkReassign(MemberRole.manager, runOpen: false), isFalse);
+      for (final role
+          in [MemberRole.tester, MemberRole.admin, MemberRole.viewer]) {
+        expect(canBulkReassign(role, runOpen: true), isFalse,
+            reason: '$role');
+      }
+    });
+
+    test('кандидаты назначения — только tester/manager, порядок сохраняется',
+        () {
+      MemberProfile member(String id, MemberRole role) => MemberProfile(
+            userId: id,
+            role: role,
+            profile: Profile(id: id, email: '$id@case.test', fullName: id),
+          );
+      final members = [
+        member('adm', MemberRole.admin),
+        member('tst', MemberRole.tester),
+        member('vw', MemberRole.viewer),
+        member('mgr', MemberRole.manager),
+      ];
+      expect(assignableMembers(members).map((m) => m.userId),
+          ['tst', 'mgr']);
+      expect(assignableMembers(const []), isEmpty);
     });
   });
 

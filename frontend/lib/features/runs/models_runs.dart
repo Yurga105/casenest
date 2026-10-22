@@ -101,6 +101,24 @@ bool canCloseRun({
     role == MemberRole.manager ||
     (role == MemberRole.tester && isAdHoc && isCreator);
 
+/// Массовые статусы (US-06) — tester открытого прогона (ADR-0006 D6).
+/// UI прячет панель; финальную проверку роли/клиента/принадлежности
+/// элементов делает RPC `bulk_set_results` (миграция 00032) — атомарно.
+bool canBulkSetResults(MemberRole role, {required bool runOpen}) =>
+    role == MemberRole.tester && runOpen;
+
+/// Массовое назначение исполнителей (US-06/US-08) — manager открытого
+/// прогона (D6). Проверку делает RPC `bulk_reassign` (миграция 00032).
+bool canBulkReassign(MemberRole role, {required bool runOpen}) =>
+    role == MemberRole.manager && runOpen;
+
+/// Кандидаты в исполнители для bulk-назначения: только tester/manager
+/// клиента — RPC `bulk_reassign` отклоняет остальных (миграция 00032).
+List<MemberProfile> assignableMembers(List<MemberProfile> members) => [
+      for (final m in members)
+        if (m.role == MemberRole.tester || m.role == MemberRole.manager) m,
+    ];
+
 enum PlanIncludeType {
   module,
   artifact,

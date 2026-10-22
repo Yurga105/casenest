@@ -209,7 +209,8 @@ class _ArtifactsListPageState extends ConsumerState<ArtifactsListPage> {
         _selecting = false;
         _selected.clear();
       });
-      context.go('/runs/$runId');
+      // US-01 AC: после ад-хок запуска — сразу в Test Player (W1-7).
+      context.go('/runs/$runId/player');
     } catch (e) {
       if (mounted) {
         showSnack(context, 'Не удалось запустить прогон: $e', error: true);
