@@ -15,7 +15,7 @@
 
 | ID | Название | Источник | Статус |
 |---|---|---|---|
-| [001](items/001-test-runs.md) | Прогоны тестов (Test Runs) | бриф | **принято в план (W1)** → [PRD](../docs/prd/w1-test-runs.md) |
+| [001](items/001-test-runs.md) | Прогоны тестов (Test Runs) | бриф | **принято в план (W1)** → [PRD](../docs/prd/w1-test-runs.md); [воркеры](../docs/w1-plan.md) |
 | [002](items/002-reports-dashboards.md) | Отчёты и дашборды | бриф | обсуждаем (кандидат W4) |
 | [003](items/003-integrations-jira-gitlab-ci.md) | Интеграции с Jira / GitLab / CI | бриф | отложено (частично W3, см. 008) |
 | [004](items/004-mobile-clients.md) | Мобильные клиенты | бриф | отложено |
